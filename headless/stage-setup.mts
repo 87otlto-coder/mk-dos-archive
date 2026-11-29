@@ -2,14 +2,14 @@ import { identify, sha, verified } from './engine.mts';
 
 const object1 = 0x61c54;
 const object2 = 0xa0c54;
-const stages = { tomb: 1, portal: 7, tower: 3 } as const;
+const stages = { tomb: 1, portal: 7, tower: 3, dedpool: 0, armory: 5, pit: 6 } as const;
 const modes = { '2': 0x15bec, '1': 0x15c68, other: 0x15ce4 } as const;
 const paletteTables = new Map([[0x177d0, [0x893c6, 7]], [0x16538, [0x891e0, 9]],
   [0x2e848, [0x8cdbe, 9]], [0x2e784, [0x8cd1e, 9]]]);
 
 export async function stageSetup(directory: string, stage: string, mode: string) {
   if (!Object.hasOwn(stages, stage) || !Object.hasOwn(modes, mode))
-    throw new Error('Stage requires tomb, portal or tower and mode 2, 1 or other');
+    throw new Error('Stage requires tomb, portal, tower, dedpool, armory or pit and mode 2, 1 or other');
   const executable = await identify(directory);
   const exe = await verified(directory, executable.file, executable.bytes, executable.sha256);
   const u32 = (at: number) => exe.readUInt32LE(object2 + at);
