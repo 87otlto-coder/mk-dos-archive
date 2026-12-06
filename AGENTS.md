@@ -11,6 +11,10 @@ For **in-chat stage rendering**, read [docs/CHAT_FIRST_CREATIVE_SCENES.md](docs/
 
 **Operating rule:** implement and visually verify a usable output first. Research only an explicit product blocker; run focused tests. Keep historical evidence, the old research workbench and existing Windows-only CI/retention protections intact. Historical next-pass instructions are not current priorities.
 
+## Branch hygiene (2026-12-06)
+
+At the start of every session, list remote branches and report how many commits the working branch lacks from other active lines. Do not build product features on a base that is missing verified work from another line without flagging it to the owner. The consolidated base is `consolidation/mk2-integration`; see [the consolidation audit](docs/BRANCH_CONSOLIDATION_AUDIT_20261206.md).
+
 ## GitHub Actions storage and repository governance
 
 Git is authoritative for source, build recipes, lockfiles, synthetic tests and shareable research records. Use review branches and pull requests. Preserve source history and repository visibility.

@@ -1,5 +1,8 @@
 # MK DOS Extractor — project status
 
+> **Branch map (2026-12-06):** `consolidation/mk2-integration` contains every remote branch, including `develop` (P17–P91), the research and spelunk lines, the headless Living Forest and stage-assembly branches. Use it as the base for new work. P51 passed on it against the original MK1/MK2/MK3 files; Windows build and P86 remain pending. Details: [consolidation audit](docs/BRANCH_CONSOLIDATION_AUDIT_20261206.md). Not yet merged into `main`.
+
+
 **Last source-status reconciliation:** 2026-11-06
 **Active product-priority decision:** 2026-11-21
 **Project:** ChatGPT Project “MK Dos Extractor”  
