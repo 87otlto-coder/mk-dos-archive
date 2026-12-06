@@ -1,0 +1,58 @@
+name: P91 native generation guard (Windows original-free)
+on:
+  push:
+    branches: ['research/p91-native-observer-smoke']
+    paths:
+      - 'scripts/research/p91/native_generation_guard.hpp'
+      - 'scripts/research/p91/test_native_generation_guard.cpp'
+      - '.github/workflows/p91-native-generation-guard.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-generation-guard:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git make mingw-w64-x86_64-toolchain
+            mingw-w64-x86_64-libtool mingw-w64-x86_64-nasm
+            autoconf automake
+      - name: Compile C++14 four-phase guard with warnings as errors and execute synthetic refusals
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          echo "MSYSTEM=$MSYSTEM"
+          echo "PATH=$PATH"
+          command -v g++ || { echo 'GCC missing after MSYS2 provisioning'; exit 2; }
+          g++ --version | head -1
+          set +e
+          g++ -std=c++14 -O0 -Wall -Wextra -Werror -pedantic \
+            scripts/research/p91/test_native_generation_guard.cpp -o p91-guard.exe
+          compiler_exit=$?
+          set -e
+          echo "P91_COMPILER_EXIT=$compiler_exit"
+          if [ "$compiler_exit" -ne 0 ]; then
+            echo "CC1PLUS=$(g++ -print-prog-name=cc1plus)"
+            command -v ld || true
+            exit "$compiler_exit"
+          fi
+          test -s p91-guard.exe
+          ls -l p91-guard.exe
+          ldd p91-guard.exe || true
+          set +e
+          ./p91-guard.exe > p91-guard-result.txt 2>&1
+          run_exit=$?
+          set -e
+          echo "P91_GUARD_EXECUTION_EXIT=$run_exit"
+          cat p91-guard-result.txt
+          if [ "$run_exit" -ne 0 ]; then exit "$run_exit"; fi
+          grep -Fx 'P91_NATIVE_GENERATION_GUARD=PASS (21 original-free cases)' p91-guard-result.txt
+          echo 'P91_ORIGINAL_GAME_EXECUTED=false'
+          echo 'P91_NATIVE_TOMB_PACKET_CAPTURED=false'
+          # No capture or executable artifacts uploaded.
