@@ -9,6 +9,8 @@ import zipfile
 
 from PIL import Image
 
+from stage_geometry import blit
+
 ARCHIVE_SHA = 'd66a8099721391a6606297b50057213a8ad459ffc773fe652ce112583bb777d9'
 
 def sha(data):
@@ -76,12 +78,10 @@ def project(setup, item, indices, opacity, delta):
         binding = item['binding']
         x, y = binding['originSignedXY']
         dx, dy = x - binding['initialHorizontalInteger'] - delta, y - vertical
-        for sy in range(max(0, -dy), min(height, 200 - dy)):
-            for sx in range(max(0, -dx), min(width, 320 - dx)):
-                source = sy * width + sx
-                if opacity[source]:
-                    destination = (sy + dy) * 320 + sx + dx
-                    out[destination], mask[destination] = indices[source], 255
+        index_image, mask_image = Image.new('L', (320, 200)), Image.new('L', (320, 200))
+        blit(index_image, mask_image, Image.frombytes('L', (width, height), indices),
+             Image.frombytes('L', (width, height), opacity), (dx, dy))
+        out, mask = index_image.tobytes(), mask_image.tobytes()
         state = {'translation': [dx, dy]}
     else:
         draw, = [op for op in setup['drawCommands'] if op['opcode'] == 'minus_one_draw']
