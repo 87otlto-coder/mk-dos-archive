@@ -15,10 +15,28 @@ export function selectedZip(assets:Asset[]) {
   if(!assets.length)throw new Error('Select at least one asset');
   if(assets.length>10000)throw new Error('Export at most 10,000 assets at a time');
   const files=assets.map((a,i)=>({name:`assets/${String(i).padStart(5,'0')}_${safeName(a.filename)}`,bytes:assetBytes(a)}));
-  for(let i=0;i<assets.length;i++)for(const field of ['indices','mask','paletteKnownMask']){const b=assets[i].metadata[field];if(b instanceof Uint8Array)files.push({name:`indexed/${String(i).padStart(5,'0')}_${field}.bin`,bytes:b});}
+  for(let i=0;i<assets.length;i++)for(const field of ['indices','mask','paletteKnownMask','paletteRgb','firstStream','rowXTable','rowPointerTable','sourceAdjacentRgb8Candidate']){const b=assets[i].metadata[field];if(b instanceof Uint8Array)files.push({name:`indexed/${String(i).padStart(5,'0')}_${field}.bin`,bytes:b});}
   files.push({name:'manifest.json',bytes:utf8.encode(JSON.stringify({format:'mkdos_selected_assets_v1',selectionOrder:assets.map(metadata)},null,2))});
   if(files.reduce((n,f)=>n+f.bytes.length,0)>512*1024*1024)throw new Error('Export exceeds 512 MiB; select a smaller batch');
   return buildStoredZip(files);
+}
+/** A single indexed asset, its existing preview/data and provenance. No planes are invented. */
+export function indexedAssetZip(asset:Asset) {
+  const indices=asset.metadata.indices;
+  if(!(indices instanceof Uint8Array)||!Number.isSafeInteger(asset.width)||!Number.isSafeInteger(asset.height)||
+    asset.width!<1||asset.height!<1||!Number.isSafeInteger(asset.width!*asset.height!)||indices.length!==asset.width!*asset.height!)
+    throw new Error('Indexed export requires a complete indexed plane and matching dimensions');
+  for(const field of ['mask','paletteKnownMask']){
+    const plane=asset.metadata[field];
+    if(plane!==undefined&&(!(plane instanceof Uint8Array)||plane.length!==indices.length))
+      throw new Error(`Indexed export has an invalid ${field} plane`);
+  }
+  const palette=asset.metadata.paletteRgb;
+  if(palette!==undefined){
+    if(!(palette instanceof Uint8Array)||asset.metadata.paletteFormat!=='IFF_CMAP_RGB8'||palette.length<3||palette.length>768||palette.length%3||
+      indices.some(index=>index*3+2>=palette.length))throw new Error('Indexed export has an invalid embedded palette');
+  }
+  return {bytes:selectedZip([asset]),filename:safeName(asset.filename).replace(/\.[^.]+$/,'')+'_INDEXED.zip'};
 }
 export interface Placement { asset:Asset;x:number;y:number;flip:boolean }
 export function compose(width:number,height:number,placements:Placement[]) {

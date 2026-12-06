@@ -2,9 +2,25 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DirectorySource } from '../core/filesystem/DirectorySource';
 import { Asset, AssetCollection, Game, utf8 } from '../core/assets/model';
 import { scanAssets } from '../core/assets/collection';
+import { matchesAssetSearchP55 } from '../core/assets/assetSearchP55';
+import { buildMK3FighterIndexedBundleP69 } from '../core/assets/mk3FighterIndexedBundleP69';
+import { buildMK3CueMusicBundleP70 } from '../core/assets/mk3CueAudioBundleP70';
+import { recoverMK3P76RowMappedAssets } from '../core/assets/mk3NonIffRowMappedP76';
+import { recoverMK3P80LeadingAssets, MK3_P80_BASE_GROUP, MK3_P80_RAW_GROUP } from '../core/assets/mk3LeadingSpanP80';
+import {
+  recoverMK3P78AdditionalChainedAssets,
+  MK3_P78_ADDITIONAL_GROUP,
+} from '../core/assets/mk3ChainedSourceImagesP78';
+import {
+  compareMK3FighterWithIffCmapP72,
+  exportMK3PaletteComparisonP72,
+  listMK3IffPaletteComparisonsP72,
+} from '../core/assets/mk3SourcePaletteComparisonP72';
+import { resolveMK2OriginalSourceOrder } from '../core/assets/mk2SourceOrderQueueP19';
 import {
   animatedPng,
   assetBytes,
+  indexedAssetZip,
   compose,
   download,
   metadata,
@@ -58,7 +74,7 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function AssetBrowser({ source, game, initialSearch = '', navigationRevision = 0, initialCollection = null }: { source: DirectorySource; game: Game; initialSearch?: string; navigationRevision?: number; initialCollection?: AssetCollection | null }) {
+export function AssetBrowser({ source, game, initialSearch = '', navigationRevision = 0, initialCollection = null, onCollectionLoaded }: { source: DirectorySource; game: Game; initialSearch?: string; navigationRevision?: number; initialCollection?: AssetCollection | null; onCollectionLoaded?: (collection:AssetCollection)=>void }) {
   const [collection, setCollection] = useState<AssetCollection | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
@@ -77,6 +93,23 @@ export function AssetBrowser({ source, game, initialSearch = '', navigationRevis
   const [columns, setColumns] = useState(8);
   const [playing, setPlaying] = useState(false);
   const [frame, setFrame] = useState(0);
+  const [loadedSourceOrder, setLoadedSourceOrder] = useState<{ sheetId: string; frameIds: string[]; originalControl: string } | null>(null);
+  const [indexedFtrBusy, setIndexedFtrBusy] = useState(false);
+  const indexedFtrRun = useRef(0);
+  const [cueAudioBusy, setCueAudioBusy] = useState(false);
+  const cueAudioRun = useRef(0);
+  const [selectedComparisonIffId, setSelectedComparisonIffId] = useState('');
+  const [comparisonBusy, setComparisonBusy] = useState(false);
+  const comparisonRun = useRef(0);
+  const [rowMapsBusy, setRowMapsBusy] = useState(false);
+  const rowMapsRun = useRef(0);
+  const rowMapsAbort = useRef<AbortController | null>(null);
+  const [chainedBusy, setChainedBusy] = useState(false);
+  const chainedRun = useRef(0);
+  const chainedAbort = useRef<AbortController | null>(null);
+  const [leadingBusy, setLeadingBusy] = useState(false);
+  const leadingRun = useRef(0);
+  const leadingAbort = useRef<AbortController | null>(null);
 
   const abort = useRef<AbortController | null>(null);
   const scanRun = useRef(0);
@@ -91,6 +124,25 @@ export function AssetBrowser({ source, game, initialSearch = '', navigationRevis
 
   useEffect(() => {
     scanRun.current += 1;
+    indexedFtrRun.current += 1;
+    cueAudioRun.current += 1;
+    comparisonRun.current += 1;
+    rowMapsRun.current += 1;
+    chainedRun.current += 1;
+    leadingRun.current += 1;
+    leadingAbort.current?.abort();
+    leadingAbort.current = null;
+    setLeadingBusy(false);
+    chainedAbort.current?.abort();
+    chainedAbort.current = null;
+    setChainedBusy(false);
+    rowMapsAbort.current?.abort();
+    rowMapsAbort.current = null;
+    setRowMapsBusy(false);
+    setSelectedComparisonIffId('');
+    setComparisonBusy(false);
+    setIndexedFtrBusy(false);
+    setCueAudioBusy(false);
     abort.current?.abort();
     abort.current = null;
     setCollection(null);
@@ -100,16 +152,33 @@ export function AssetBrowser({ source, game, initialSearch = '', navigationRevis
     setAnchor(null);
     setPlaying(false);
     setFrame(0);
+    setLoadedSourceOrder(null);
+    setSelectedComparisonIffId('');
     setProgress('');
     setError('');
     setBusy(false);
-    return () => abort.current?.abort();
+    return () => { abort.current?.abort(); leadingAbort.current?.abort(); leadingRun.current += 1; chainedAbort.current?.abort(); chainedRun.current += 1; rowMapsAbort.current?.abort(); rowMapsRun.current += 1; indexedFtrRun.current += 1; cueAudioRun.current += 1; comparisonRun.current += 1; };
   }, [source, game]);
 
   // O194: Compilation results arrive independently of this view. Preserve local browsing state.
   useEffect(() => { if (initialCollection) setCollection(current => current ?? initialCollection); }, [initialCollection]);
   const assets = collection?.assets ?? [];
   const lookup = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets]);
+  const originalIffCmaps = useMemo(
+    () => game === 'mk3' ? listMK3IffPaletteComparisonsP72(assets) : [],
+    [assets, game],
+  );
+  const selectedIffCmap = originalIffCmaps.find(
+    choice => choice.sourceIffAsset.id === selectedComparisonIffId,
+  )?.sourceIffAsset;
+  const comparison = useMemo(() => {
+    if (!focus || !selectedIffCmap || focus.kind !== 'sprite' || game !== 'mk3') return null;
+    try {
+      return { value: compareMK3FighterWithIffCmapP72(focus, selectedIffCmap) };
+    } catch (error) {
+      return { error: errorMessage(error) };
+    }
+  }, [focus, selectedIffCmap, game]);
   const selectedRows = useMemo(
     () => queue.flatMap(item => {
       const asset = lookup.get(item.assetId);
@@ -125,7 +194,7 @@ export function AssetBrowser({ source, game, initialSearch = '', navigationRevis
         a =>
           (!kind || a.kind === kind) &&
           (!group || a.group === group) &&
-          `${a.name} ${a.group} ${a.confidence} ${a.source.path}`.toLowerCase().includes(search.toLowerCase()),
+          matchesAssetSearchP55(a,search),
       ),
     [assets, kind, group, search],
   );
@@ -176,11 +245,74 @@ export function AssetBrowser({ source, game, initialSearch = '', navigationRevis
     }
   };
 
+  async function exportFighterIndexedBundle(asset: Asset) {
+    const run = ++indexedFtrRun.current;
+    setIndexedFtrBusy(true);
+    setError('');
+    try {
+      const bundle = await buildMK3FighterIndexedBundleP69(assets, asset.source.path);
+      if (indexedFtrRun.current !== run) return;
+      download(bundle.bytes, bundle.name, 'application/zip');
+    } catch (error) {
+      if (indexedFtrRun.current === run) setError(errorMessage(error));
+    } finally {
+      if (indexedFtrRun.current === run) setIndexedFtrBusy(false);
+    }
+  }
+
+  async function exportCueAudioTracks() {
+    const run = ++cueAudioRun.current;
+    setCueAudioBusy(true);
+    setError('');
+    try {
+      const bundle = await buildMK3CueMusicBundleP70(assets);
+      if (cueAudioRun.current !== run) return;
+      download(bundle.bytes,bundle.name,'application/zip');
+    } catch(error) {
+      if(cueAudioRun.current === run)setError(errorMessage(error));
+    } finally {
+      if(cueAudioRun.current === run)setCueAudioBusy(false);
+    }
+  }
+
+  async function exportPaletteComparison() {
+    const current = focus;
+    const palette = selectedIffCmap;
+    if (!current || !palette) {
+      setError('Select an original IFF CMAP for this comparison.');
+      return;
+    }
+    const run = ++comparisonRun.current;
+    setComparisonBusy(true);
+    setError('');
+    try {
+      const bundle = await exportMK3PaletteComparisonP72(current, palette);
+      if (comparisonRun.current !== run) return;
+      download(bundle.bytes, bundle.name, 'application/zip');
+    } catch(error) {
+      if (comparisonRun.current === run) setError(errorMessage(error));
+    } finally {
+      if (comparisonRun.current === run) setComparisonBusy(false);
+    }
+  }
+
   function exportSelectionZip() {
     attempt(() => download(selectedZip(selected), 'MKDOS_selection.zip', 'application/zip'));
   }
 
   async function scan() {
+    leadingRun.current += 1;
+    leadingAbort.current?.abort();
+    leadingAbort.current = null;
+    setLeadingBusy(false);
+    chainedRun.current += 1;
+    chainedAbort.current?.abort();
+    chainedAbort.current = null;
+    setChainedBusy(false);
+    rowMapsRun.current += 1;
+    rowMapsAbort.current?.abort();
+    rowMapsAbort.current = null;
+    setRowMapsBusy(false);
     const run = ++scanRun.current;
     abort.current?.abort();
     const controller = new AbortController();
@@ -199,18 +331,129 @@ export function AssetBrowser({ source, game, initialSearch = '', navigationRevis
       );
       if (scanRun.current !== run || controller.signal.aborted) return;
       setCollection(c);
+      onCollectionLoaded?.(c);
       setQueue([]);
       setLayers([]);
       setFocus(null);
       setAnchor(null);
       setPlaying(false);
       setFrame(0);
+      setLoadedSourceOrder(null);
+      setSelectedComparisonIffId('');
     } catch (e) {
       if (!controller.signal.aborted && scanRun.current === run) setError(errorMessage(e));
     } finally {
       if (scanRun.current === run) {
         setBusy(false);
         abort.current = null;
+      }
+    }
+  }
+
+  async function revealMK3P76SourceImages() {
+    if (game !== 'mk3' || !collection || collection.assets.length !== 9186 || busy || rowMapsBusy) return;
+    const run=++rowMapsRun.current, baseline=collection;
+    const sourceRun=scanRun.current, controller=new AbortController();
+    rowMapsAbort.current=controller;
+    setRowMapsBusy(true);
+    setError('');
+    try {
+      const result=await recoverMK3P76RowMappedAssets(source,baseline.assets,controller.signal);
+      if (controller.signal.aborted || run!==rowMapsRun.current || sourceRun!==scanRun.current) return;
+      setCollection(current => {
+        if (current !== baseline) return current;
+        return {...current,
+          assets:[...current.assets,...result.assets],
+          reports:{...current.reports, p76RecoveredNonIffSourceRows:result.report},
+          limitations:[...current.limitations,
+            'P76: 19 original source-row-mapped indexed interpretations added by explicit user action; native RGB palette, renderer, stage membership and animation timing remain UNKNOWN. All 20 original raw non-IFF source regions remain preserved.']};
+      });
+      setSearch('');
+      setKind('image');
+      setGroup('DATA.MK3 · recovered indexed (P76)');
+      setPage(0);
+      setFocus(null);
+      setAnchor(null);
+    } catch (e) {
+      if (!controller.signal.aborted && run===rowMapsRun.current) setError(errorMessage(e));
+    } finally {
+      if (run===rowMapsRun.current) {
+        setRowMapsBusy(false);
+        rowMapsAbort.current=null;
+      }
+    }
+  }
+
+  async function revealMK3P78AdditionalImages() {
+    if (game !== 'mk3' || !collection || collection.assets.length !== 9205 ||
+        !collection.reports.p76RecoveredNonIffSourceRows || busy || chainedBusy) return;
+    const run=++chainedRun.current, baseline=collection;
+    const sourceRun=scanRun.current, controller=new AbortController();
+    chainedAbort.current=controller;
+    setChainedBusy(true);
+    setError('');
+    try {
+      const result=await recoverMK3P78AdditionalChainedAssets(
+        source,baseline.assets,controller.signal);
+      if(controller.signal.aborted || run!==chainedRun.current ||
+          sourceRun!==scanRun.current) return;
+      setCollection(current=>{
+        if(current!==baseline) return current;
+        return {...current,
+          assets:[...current.assets,...result.assets],
+          reports:{...current.reports,p78AdditionalChainedIndexedSource:result.report},
+          limitations:[...current.limitations,
+            'P78: 197 additional original DATA.MK3 chained source records were explicitly added as indexed/mask images. Source record encounter order does NOT establish native animation order/timing, character or stage assembly. The adjacent source RGB8 candidate is NOT a verified native palette. All original raw intervals are still preserved.']};
+      });
+      setSearch('');
+      setKind('image');
+      setGroup(MK3_P78_ADDITIONAL_GROUP);
+      setPage(0);
+      setFocus(null);
+      setAnchor(null);
+    } catch(e) {
+      if(!controller.signal.aborted && run===chainedRun.current) setError(errorMessage(e));
+    } finally {
+      if(run===chainedRun.current){
+        setChainedBusy(false);
+        chainedAbort.current=null;
+      }
+    }
+  }
+
+  async function revealMK3P80LeadingSource() {
+    if (game !== 'mk3' || !collection || collection.assets.length !== 9402 ||
+        !collection.reports.p78AdditionalChainedIndexedSource || busy || leadingBusy) return;
+    const run=++leadingRun.current, baseline=collection;
+    const sourceRun=scanRun.current, controller=new AbortController();
+    leadingAbort.current=controller;
+    setLeadingBusy(true);
+    setError('');
+    try {
+      const result=await recoverMK3P80LeadingAssets(source,baseline.assets,controller.signal);
+      if (controller.signal.aborted || run!==leadingRun.current ||
+          sourceRun!==scanRun.current) return;
+      setCollection(current=>{
+        if (current!==baseline) return current;
+        return {...current,
+          assets:[...current.assets,...result.assets],
+          reports:{...current.reports,p80OriginalLeadingSource:result.report},
+          limitations:[...current.limitations,
+            'P80: 320×200 original source indices shown with grayscale/opaque preview ONLY. Original alpha, native palette, stage/animation associations and all 216 continuation payload renderings are UNKNOWN. Each continuation remains a separately exportable original raw record; the original unresolved raw span remains preserved.']};
+      });
+      setSearch('');
+      setKind('image');
+      setGroup(MK3_P80_BASE_GROUP);
+      setPage(0);
+      setFocus(null);
+      setAnchor(null);
+    }catch(e){
+      if(!controller.signal.aborted && run===leadingRun.current)
+        setError(errorMessage(e));
+    }finally{
+      if(run===leadingRun.current){
+        setLeadingBusy(false);
+        leadingAbort.current=null;
       }
     }
   }
@@ -239,6 +482,16 @@ export function AssetBrowser({ source, game, initialSearch = '', navigationRevis
         return [...current, makeQueueItem(a.id)];
       }
       return [makeQueueItem(a.id)];
+    });
+  }
+
+  function loadSourceOrder(sheet: Asset) {
+    attempt(() => {
+      const presentation = resolveMK2OriginalSourceOrder(sheet, lookup);
+      setQueue(presentation.frames.map(a => makeQueueItem(a.id)));
+      setPlaying(false);
+      setFrame(0);
+      setLoadedSourceOrder({ sheetId: sheet.id, frameIds: presentation.frames.map(a => a.id), originalControl: presentation.originalControl });
     });
   }
 
@@ -377,11 +630,65 @@ export function AssetBrowser({ source, game, initialSearch = '', navigationRevis
             <p>See Coverage &amp; evidence for the precise identity/validation reason.</p>
           </div>
         )}
+        {game === 'mk3' && collection.assets.length === 9186 && (
+          <section className="asset-fallback-notice" aria-label="Original MK3 source-row graphics">
+            <strong>P76 recovered indexed graphics (source-row interpretation)</strong>
+            <p>19 additional original DATA.MK3 row-mapped source graphics can be opened on demand.
+              Their indexed pixels and masks have reproducible original source provenance.
+              Colors, native renderer positioning, stage membership and animation timing are not verified.
+              The existing 9,186-item baseline and all raw source intervals stay intact until you choose to add them.</p>
+            <button type="button" disabled={rowMapsBusy || busy} onClick={() => void revealMK3P76SourceImages()}>
+              {rowMapsBusy ? 'Checking original source and mapping rows…' : 'Show 19 recovered indexed graphics'}
+            </button>
+          </section>
+        )}
+        {game === 'mk3' && collection.reports.p76RecoveredNonIffSourceRows && (
+          <p role="status">P76 source-row graphics added: 19 separate indexed images.
+            Preview is grayscale index-map only; native palettes and renderer positions remain UNKNOWN.</p>
+        )}
+        {game === 'mk3' && collection.assets.length === 9205 &&
+          collection.reports.p76RecoveredNonIffSourceRows && (
+          <section className="asset-fallback-notice" aria-label="Additional original MK3 chained indexed graphics">
+            <strong>P78 additional source-chained indexed graphics</strong>
+            <p>The original DATA.MK3 source contains 197 further source-indexed image records
+              after the 19 P76 first images. Open them separately without changing the
+              original 9,186 assets or the accepted P76 entries. Original palette
+              ownership, stage relationships and native animation order/timing remain UNKNOWN.</p>
+            <button type="button" disabled={chainedBusy || busy}
+              onClick={() => void revealMK3P78AdditionalImages()}>
+              {chainedBusy ? 'Checking original 216-record source chains…' :
+                'Show 197 additional indexed graphics'}
+            </button>
+          </section>
+        )}
+        {game === 'mk3' && collection.reports.p78AdditionalChainedIndexedSource && (
+          <p role="status">P78 original chained indexed images added: 197 separate source records.
+            Grayscale index previews only; native palette, stage membership and animation timing remain UNKNOWN.</p>
+        )}
+        {game === 'mk3' && collection.assets.length === 9402 &&
+          collection.reports.p78AdditionalChainedIndexedSource && (
+          <section className="asset-fallback-notice" aria-label="Original MK3 leading indexed base and raw records">
+            <strong>P80 original base index and raw continuation records</strong>
+            <p>One original 320 × 200 indexed base plane can be previewed in grayscale.
+              Original alpha, native palette, stage and animation use are UNKNOWN.
+              All 216 original stored continuation records can be exported separately;
+              they are NOT decoded frames. Accepted P76/P78 assets remain unchanged.</p>
+            <button type="button" disabled={busy || leadingBusy}
+              onClick={() => void revealMK3P80LeadingSource()}>
+              {leadingBusy ? 'Checking original leading source and raw records…' :
+                'Show leading base image + 216 raw records'}
+            </button>
+          </section>
+        )}
+        {game === 'mk3' && collection.reports.p80OriginalLeadingSource && (
+          <p role="status">P80 source recovered: 1 original indexed base image and 216 raw continuation records.
+            Choose Asset type Raw and Resource group {MK3_P80_RAW_GROUP} to inspect the stored records. No decoded animation frames claimed.</p>
+        )}
         <details className="asset-evidence">
           <summary>Coverage & evidence · {assets.length.toLocaleString()} assets</summary>
           {collection.limitations.map(x => <p key={x}>{x}</p>)}
           <button onClick={() => download(utf8.encode(JSON.stringify(collection.reports, null, 2)), 'MKDOS_evidence.json', 'application/json')}>Export evidence JSON</button>
-          {collection.packages.map(p => <button key={p.name} onClick={() => download(p.bytes, p.name, 'application/zip')}>{p.name}</button>)}
+          {collection.packages.map(p => <button key={p.name} onClick={() => download(p.bytes, p.name, p.name.toLowerCase().endsWith('.json') ? 'application/json' : 'application/zip')}>{p.name}</button>)}
         </details>
         <div className="asset-filters">
           <input aria-label="Search assets" placeholder="Search assets or resource names" value={search} onChange={e => setSearch(e.target.value)} />
@@ -436,6 +743,62 @@ export function AssetBrowser({ source, game, initialSearch = '', navigationRevis
               <p>{focus.source.path} · offset {focus.source.offset}</p>
               {['audio', 'music'].includes(focus.kind) && <AudioPreview asset={focus} />}
               <button onClick={() => attempt(() => download(assetBytes(focus), focus.filename, focus.mime))}>Export this asset</button>
+              {game === 'mk3' && focus.kind === 'music' && focus.format === 'OGG' && (
+                <button disabled={cueAudioBusy} onClick={() => void exportCueAudioTracks()}>
+                  {cueAudioBusy ? 'Preparing CUE-linked original audio tracks…' : 'Export original CUE-linked MK3 audio tracks 02–47'}
+                </button>
+              )}
+              {game === 'mk3' && focus.kind === 'sprite' && /\.FTR$/i.test(focus.source.path) && (
+                <button disabled={indexedFtrBusy} onClick={() => void exportFighterIndexedBundle(focus)}>
+                  {indexedFtrBusy ? 'Preparing original indexed FTR sprites…' : 'Export all original indexed sprites from this FTR'}
+                </button>
+              )}
+              {game === 'mk3' && focus.kind === 'sprite' && /\.FTR$/i.test(focus.source.path) && (
+                <section className="asset-palette-comparison">
+                  <h4>Original IFF CMAP comparison — not fighter palette ownership</h4>
+                  <p>Choose an original DATA.MK3 image palette to compare visually.
+                    These CMAPs belong to their source IFF pictures; no original fighter
+                    palette assignment or gameplay color is verified.</p>
+                  <label>Source IFF CMAP (experimental)
+                    <select aria-label="Experimental source IFF CMAP" value={selectedComparisonIffId}
+                      onChange={e => setSelectedComparisonIffId(e.target.value)}>
+                      <option value="">No comparison — original indexed grayscale only</option>
+                      {originalIffCmaps.map(choice => <option
+                        key={choice.sourceIffAsset.id} value={choice.sourceIffAsset.id}>
+                        {choice.sourceIffAsset.source.path} FORM @ {choice.sourceIffAsset.source.offset}
+                        {choice.identicalSourceCmaps > 1 ? ` · ${choice.identicalSourceCmaps} identical source CMAPs` : ''}
+                      </option>)}
+                    </select>
+                  </label>
+                  {comparison && 'error' in comparison && <p role="alert">{comparison.error}</p>}
+                  {comparison && 'value' in comparison && comparison.value && <>
+                    <p role="status">Comparison only. Native MK3 fighter palette: UNKNOWN.</p>
+                    <Picture asset={{...focus,rgba:comparison.value.rgba,
+                      confidence:'USER-SELECTED IFF CMAP COMPARISON ONLY'}} />
+                    <button disabled={comparisonBusy} onClick={() => void exportPaletteComparison()}>
+                      {comparisonBusy ? 'Preparing comparison ZIP…' : 'Export experimental comparison PNG + original indexed evidence'}
+                    </button>
+                  </>}
+                </section>
+              )}
+              {focus.metadata.indices instanceof Uint8Array && (
+                <button onClick={() => attempt(() => {
+                  const archive = indexedAssetZip(focus);
+                  download(archive.bytes, archive.filename, 'application/zip');
+                })}>Export indexed asset ZIP</button>
+              )}
+              {focus.id.startsWith('mk2-source-animation-sheet:') && (
+                <button type="button" onClick={() => loadSourceOrder(focus)}>
+                  Load verified source order into animation queue
+                </button>
+              )}
+              {typeof focus.metadata.originalFrameZip === 'string' && collection?.packages.some(p => p.name === focus.metadata.originalFrameZip) && (
+                <button onClick={() => attempt(() => {
+                  const archive = collection?.packages.find(p => p.name === focus.metadata.originalFrameZip);
+                  if (!archive) throw new Error('Original source frame archive unavailable');
+                  download(archive.bytes, archive.name, 'application/zip');
+                })}>Export source-ordered frames ZIP</button>
+              )}
               {focus.rgba && <button onClick={() => setLayers(current => [...current, { asset: focus, x: 0, y: 0, flip: false }])}>Add to canvas</button>}
               <details><summary>Metadata</summary><pre>{JSON.stringify(metadata(focus), null, 2)}</pre></details>
             </> : <p>Select an asset to inspect it.</p>}
@@ -454,6 +817,13 @@ export function AssetBrowser({ source, game, initialSearch = '', navigationRevis
             <button disabled={!selected.length} onClick={() => setPlaying(p => !p)}>{playing ? 'Stop preview' : 'Preview chain'}</button>
           </div>
           <small>Frame duration is your presentation setting; it is not verified gameplay timing.</small>
+          {loadedSourceOrder && selected.length === loadedSourceOrder.frameIds.length &&
+            selected.every((a, index) => a.id === loadedSourceOrder.frameIds[index]) && (
+              <p role="status">Loaded {selected.length} verified original-order frames from {loadedSourceOrder.sheetId}.
+                Source control: {loadedSourceOrder.originalControl}. Preview/APNG uses a user-selected interval
+                and repeats even zero-terminated lists for convenience; this does not establish original runtime looping or timing.
+              </p>
+            )}
           {playing && selected[frame % selected.length]?.rgba && <Picture asset={selected[frame % selected.length]} />}
           <ol className="asset-queue">
             {selectedRows.map(({ item, asset }, i) => <li key={item.key}>
