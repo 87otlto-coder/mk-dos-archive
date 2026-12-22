@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "layers: canonical hashes, source structures and 6 assets verified",
+    "layers: mutated mk2.exe rejected",
+    "layers: mutated pit.gra rejected",
+    "actors: canonical hashes, source structures and 14 assets verified",
+    "actors: mutated mk2.exe rejected",
+    "actors: mutated pit.gra rejected"
+  ],
+  "inputs": {
+    "mk2.exe": "fa93afdc74160ef7bccf1454cd951bdf6008fb418d9c97f9e8c44a36f29f2c65",
+    "pit.gra": "af6c10b676011cbbd0b8ef3fe4523cf52b36ebd3be15b2dcb4190b9a34c81d96"
+  }
+}

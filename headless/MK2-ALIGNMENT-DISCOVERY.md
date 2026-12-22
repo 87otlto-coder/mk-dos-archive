@@ -111,7 +111,7 @@ foreach ($stage in 'dedpool', 'armory', 'pit') {
 node --test .\headless\test.mts .\headless\source-sprites.test.mts .\headless\source-program.test.mts .\headless\stage-setup.test.mts
 python .\headless\test-stage-components.py -v
 # For P9/P10 parity, set MK2_PIT_BASELINE to the private folder with
-# layers.zip and actors.zip from the local P9/P10 reference export.
+# layers.zip and actors.zip produced by headless/wallpaper/pit-ii/extract-pit.cjs.
 # Set MK2_BLIND_BASELINE to the private v01 ZIP under FIXTURES.
 python .\headless\test_stage_discovery.py -v
 python .\headless\compare_blind_stage_baseline.py $env:MK2_DOS_FIXTURE $env:MK2_BLIND_BASELINE
