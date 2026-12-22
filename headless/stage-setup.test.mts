@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {stageSetup} from './stage-setup.mts';
-import cases from './stage-reference.json' with {type: 'json'};
+import reference from './stage-reference.json' with {type: 'json'};
+
+type StageCase = [name: string, mode: string, pointer: number, digest: string, header: number[],
+  entries: unknown[], centers: unknown[], draws: unknown[]];
+const cases = reference as unknown as StageCase[];
 
 const root = process.env.MK2_DOS_FIXTURE;
 const fields = 'slotObject2 entryObject2 kind setupObject2 originSignedXY size controlCount objectListHeadObject2 horizontalAccumulatorObject2 verticalAccumulatorObject2 initialHorizontalInteger selectionMaskObject2'.split(' ');
@@ -16,7 +20,7 @@ test('nine stage selectors match independently replayed P90 initializer and draw
     assert.equal(actual.rootSpanSha256, digest);
     assert.deepEqual(actual.headerSignedWords, header);
     assert.deepEqual(actual.setupBindings.filter(b => b.kind !== 'untouched_default')
-      .map(b => fields.map(key => b[key] ?? null)), entries);
+      .map(b => fields.map(key => (b as Record<string, unknown>)[key] ?? null)), entries);
     assert.deepEqual(actual.centerOverrides, centers);
     assert.deepEqual(actual.drawCommands, draws);
     assert.equal(actual.setupBindings.length, 8);
@@ -24,6 +28,8 @@ test('nine stage selectors match independently replayed P90 initializer and draw
   }
   const portal = await stageSetup(root!, 'portal', '2');
   assert.equal(portal.setupBindings[0].kind, 'disabled_sentinel');
-  assert.equal(portal.setupBindings[1].setupObject2, 0x16514);
-  assert.equal(portal.setupBindings[1].paletteSourcePointers[2].recordPhysical, 0x891e0);
+  const pair = portal.setupBindings[1];
+  assert.ok('paletteSourcePointers' in pair);
+  assert.equal(pair.setupObject2, 0x16514);
+  assert.equal(pair.paletteSourcePointers[2].recordPhysical, 0x891e0);
 });

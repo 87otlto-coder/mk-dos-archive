@@ -13,7 +13,7 @@ if (sha256(exe) !== 'fa93afdc74160ef7bccf1454cd951bdf6008fb418d9c97f9e8c44a36f29
     throw new Error('Unqualified original MK2 DOS files');
 }
 mkdirSync(output, {recursive: true});
-for (const [name, offset, expectedEnd] of [['jade', 0x16f6c, 195696], ['smoke', 0x16f7c, 198116]]) {
+for (const [name, offset, expectedEnd] of [['jade', 0x16f6c, 195696], ['smoke', 0x16f7c, 198116]] as const) {
     const at = 0xa0c54 + offset;
     const packed = exe.readUInt32LE(at + 8);
     if ((packed >>> 24) !== 27 || exe.readUInt32LE(at + 12) !== 0x276d0) {

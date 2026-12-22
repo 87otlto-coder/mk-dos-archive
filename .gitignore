@@ -42,3 +42,6 @@ Thumbs.db
 **/exports/
 **/fixture-output/
 **/local-evidence-dumps/
+
+# Reports written to the repository root by the MK1 palette tests
+/mk1_palette_*_qualification_*.json
