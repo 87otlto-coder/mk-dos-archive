@@ -1,0 +1,30 @@
+{
+  "baseline_commit": "8b8f83f13e2baf35e55a70cac3b0edf96f54c8fe",
+  "dimensions": [
+    1400,
+    246
+  ],
+  "mp4_decoded_frames": 630,
+  "fps": 30,
+  "duration_seconds": 21,
+  "gif_frames": 630,
+  "gif_duration_ms": 21000,
+  "gif_timing": "30/40/30 ms repeating, preserves exact 21-second duration",
+  "gif_pixels": "all frames lossless against renderer",
+  "png_frames": 630,
+  "png_zip_crc": "PASS",
+  "png_pixels": "all frames exact",
+  "static_geometry": "all 630 raw frames unchanged",
+  "raw_loop_endpoint_identical": true,
+  "raw_seam_mae": 1.5659291521486642,
+  "raw_penultimate_step_mae": 1.0674012775842046,
+  "decoded_seam_mae": 1.8983439798683701,
+  "decoded_penultimate_step_mae": 1.140267131242741,
+  "mean_video_rgb_error": 2.249494440142814,
+  "max_frame_mean_video_rgb_error": 2.307516453735966,
+  "sha256": {
+    "MK2_Pit_II.mp4": "775925df685770e2098957a15d277909e0d381f358fd63a85bf303a1eab2a741",
+    "MK2_Pit_II.gif": "b809304b3476e6451fee817ef1d8fed22221b7c8202fcbaea71504bbf54facf2",
+    "MK2_Pit_II_PNG_Frames.zip": "b844264fb0406af66628e21e281e00210b29343e9a77ef55cceef5d9066379b3"
+  }
+}

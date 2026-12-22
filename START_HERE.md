@@ -1,5 +1,8 @@
 # MK DOS Archive — 2026-10-08 source checkpoint through O95N
 
+> **Superseded on 2026-12-22.** The active plan is [docs/EXTRACTOR_DIRECTION.md](docs/EXTRACTOR_DIRECTION.md). Everything below is an old checkpoint note.
+
+
 This remains an unfinished forensic-reconstruction checkpoint. Read `CHECKPOINT_2026-10-08_O95N.md` first, then O95M, then O95L/O95K/O95J/O95I/O95H/O95G/O95F/O95E/O95D/O95C/O95B/O95A and the O94 audio passes for preceding state. Older handoffs are retained as history and can contain superseded continuation prose.
 
 ## Current continuation authority

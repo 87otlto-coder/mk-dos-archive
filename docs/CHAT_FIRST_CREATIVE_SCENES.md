@@ -1,5 +1,8 @@
 # Chat-first MK2 creative scene workflow
 
+> **Not scheduled (2026-12-22).** The active plan is [EXTRACTOR_DIRECTION.md](EXTRACTOR_DIRECTION.md). This document is kept for later creative scene work.
+
+
 **Status:** active delivery guidance, 2026-11-23. This complements [the MK2 creative SOP](MK2_CREATIVE_TOOLKIT_SOP.md); it does not replace previous verified source research.
 
 ## First discover what is already available

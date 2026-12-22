@@ -1,0 +1,25 @@
+{
+  "baseline_commit": "8b8f83f13e2baf35e55a70cac3b0edf96f54c8fe",
+  "size": [1400, 246],
+  "fps": 30,
+  "frames": 630,
+  "background": [0, 0, 0],
+  "camera": "fixed",
+  "sky": {"x": 540, "y": 32, "cloud_split_y": 40},
+  "clouds": [
+    {"setup": 6, "y": 72, "direction": 1},
+    {"setup": 5, "y": 130, "direction": 1},
+    {"setup": 3, "y": 150, "direction": 1}
+  ],
+  "bridge": {"setup": 4, "x": 512, "y": 32},
+  "actors": [
+    {"name": "green", "x": 680, "y": 92},
+    {"name": "flame", "x": 704, "y": 86}
+  ],
+  "actor_frames_per_pose": 3,
+  "foreground": [
+    {"setup": 2, "x": 0, "y": 150},
+    {"setup": 1, "x": 0, "y": 182}
+  ],
+  "qualification": "CREATIVE fixed full-source-width wallpaper, not a verified runtime reconstruction. Source Y operands retained. Centered distant bridge and moon, alternating original/reflected cloud copies, crop split and 21-second wrapping are creative. Reflected copies make matching spatial tile edges without painting or blending pixels; original source assets remain untouched. Actor source order verified by P10/O221; 0.7-second presentation loop follows O223 approximate observation, not live runtime timing. EXE-linked palette, not measured DAC. Lower fatality pillars continue below the gameplay wallpaper crop. No invented artwork."
+}

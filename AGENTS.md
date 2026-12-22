@@ -1,15 +1,18 @@
 # MK DOS Archive repository instructions
 
-## Active product priority — 2026-11-21
+## Active direction (2026-12-22)
 
-For **in-chat stage rendering**, read [docs/CHAT_FIRST_CREATIVE_SCENES.md](docs/CHAT_FIRST_CREATIVE_SCENES.md). Check mounted user game fixtures and current source before requesting uploads; produce authentic source-backed assets, not AI substitutes. Keep all media private.
+**Read [docs/EXTRACTOR_DIRECTION.md](docs/EXTRACTOR_DIRECTION.md) before planning or changing extractor work.** It holds the goal, the roadmap, what counts as done and the limits.
 
+- The extractor is a command-line tool with no interface of its own. Its output goes through ScummBucketBridge into ScummBucket.
+- The old browser application is frozen. Keep it, but do not extend it.
+- Work on MK1 first, then MK2, then MK3, one roadmap step at a time.
+- The Living Forest wallpaper and the "MK2 first" plan are no longer the priority. [docs/MK2_CREATIVE_TOOLKIT_SOP.md](docs/MK2_CREATIVE_TOOLKIT_SOP.md) and "next pass" instructions in older documents are history.
+- Emulator, debugger and memory-capture research needs the owner's approval first.
 
-**Read [docs/MK2_CREATIVE_TOOLKIT_SOP.md](docs/MK2_CREATIVE_TOOLKIT_SOP.md) before planning or changing extractor work.** The current mission is an **MK2-first creative toolkit** for animated wallpapers, usable sprite/stage animations, WAV effects and MIDI/music exports—not exhaustive DOS reconstruction. MK1/MK3 development is paused until MK2 v1 is accepted.
+## Branch hygiene (2026-12-06)
 
-**Current sole deliverable:** finished, watchable **Living Forest Wallpaper v0.1** (native 320×200 MP4, 30 fps, 10-second seamless loop). Reuse O196/O197/O201/O202 research. Do not start P91, native framebuffer work, new spelunking, audio, other stages, UI redesign, or a cross-game expansion during this milestone. Preserve original extracted pixels/masks; label visually chosen palette, placement and timing as CREATIVE rather than VERIFIED RUNTIME.
-
-**Operating rule:** implement and visually verify a usable output first. Research only an explicit product blocker; run focused tests. Keep historical evidence, the old research workbench and existing Windows-only CI/retention protections intact. Historical next-pass instructions are not current priorities.
+At the start of every session, list remote branches and report how many commits the working branch lacks from other active lines. Do not build product features on a base that is missing verified work from another line without flagging it to the owner. The consolidated base is `consolidation/mk2-integration`; see [the consolidation audit](docs/BRANCH_CONSOLIDATION_AUDIT_20261206.md).
 
 ## GitHub Actions storage and repository governance
 
