@@ -1,5 +1,8 @@
 # MK2 DOS Living Forest wallpaper
 
+> **Not the current priority (2026-12-22).** See [the active direction](../../docs/EXTRACTOR_DIRECTION.md). These recipes are kept for later. The Pit II recipe is in [pit-ii](pit-ii/README.md).
+
+
 The renderer consumes the O196 original floor indices and executable-linked palette candidate, and the O197 original layer indices and opacity masks. It verifies visible RGB and alpha against the package previews. O201 supplies fitted origins and the floor row, and O202 supplies the five relative motion ratios. The centered distant layer, horizon gradient, 36-pixel sinusoidal camera and foreground-speed floor are wallpaper choices. The clip is silent, with no HUD, fighters or animated tree sprites.
 
 Run from the continuation checkout under `F:\Dev\MKEXT\SOURCE\mkdosext-headless` in Windows PowerShell. Install Pillow 12 or newer in your Python environment. Set `$ffmpeg` to an available FFmpeg executable with libx264. A project-local portable build can live under `F:\Dev\MKEXT\TOOLS`. Install the checkout's npm dependencies with `npm ci` if TypeScript is unavailable.

@@ -1,5 +1,8 @@
 # Future MK2 scene editor — direct-manipulation requirements
 
+> **Not scheduled (2026-12-22).** The active plan is [EXTRACTOR_DIRECTION.md](EXTRACTOR_DIRECTION.md). This document is kept for later creative scene work.
+
+
 **Status:** owner-requested future product specification, recorded 2026-11-27. **Implementation DEFERRED** until the MK2 creative toolkit UI milestone. This is a design contract, not a claim that an interactive UI exists.
 
 **Why:** Living Forest v05, the accepted-enough Pit II fixed panorama, Portal v03 (preferred over experimental v04), and the source-backed Kombat Tomb v01 render demonstrate that individual visual objects do not all belong to one fixed image or movement model. The user must be able to **play with scene layout naturally and choose their own composition before exporting**, rather than rely on hardcoded artist placements, destructive background patches, or one presumed native camera state.

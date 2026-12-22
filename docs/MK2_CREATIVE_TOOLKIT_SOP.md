@@ -1,5 +1,8 @@
 # MK2 Creative Toolkit — active development SOP
 
+> **Superseded on 2026-12-22.** The active plan is [EXTRACTOR_DIRECTION.md](EXTRACTOR_DIRECTION.md). The MK2-first and wallpaper-first priorities below are history. The text is kept for its record of decisions.
+
+
 **Approved direction: 2026-11-21.** This document supersedes earlier *priority and scope* instructions, not the factual results in historical checkpoints. [PROJECT_STATUS.md](../PROJECT_STATUS.md) is the running status record. The legacy research workbench remains preserved.
 
 ## Mission and game lock
