@@ -1,33 +1,56 @@
 # MK1 bridge export
 
-Roadmap step 2. One command writes an MK1 fighter and the sounds the game code plays for him as ScummBucketBridge
-bundles (`animbundle/1` and `soundbundle/1`). Only Kano is set up so far, in `headless/mk1-bridge-fighters.json`.
+Roadmap step 2. One command writes everything that can be decoded from the original MS-DOS Mortal Kombat 1 as
+ScummBucketBridge bundles (`animbundle/1` and `soundbundle/1`): fighters, effects, stages with every layer, screens, title,
+biography and ending pictures, and all sound files.
 
 ```powershell
-npm run export:mk1 -- --game "F:\Dev\MKEXT\FIXTURES\mk1\mk1" --out "F:\Dev\ROMMAGE\OUTPUT\Bridge\mk1-kano"
+npm run export:mk1 -- --game "F:\Dev\MKEXT\FIXTURES\mk1\mk1" --out "F:\Dev\ROMMAGE\OUTPUT\Bridge\mk1-archive"
 ```
 
-The game folder is only read. The output holds game art: the command refuses a folder inside a Git checkout, and replaces
-an older export of its own only with `--replace`.
+`--fighter KANO` writes only that fighter's own sequences. The game folder is only read. The output holds game art: the
+command refuses a folder inside a Git checkout, and replaces an older export of its own only with `--replace`.
+`COVERAGE.md` in the output says what the export covers and what is missing.
+
+| File | What it does |
+|---|---|
+| `headless/mk1-game.cjs` | reads pictures, colour tables, animation streams, stage layers and sound tables from the game files |
+| `headless/mk1-formats.cjs` | the file formats, tested on made-up data |
+| `headless/mk1-bridge-library.json` | our choices: colour rules, object groups, English names |
+| `headless/mk1-bridge-export.cjs` | writes the bundles and the coverage report |
 
 ## What is proven
 
-Run on the original files on 2026-12-22 and looked at frame by frame in contact sheets.
+Run on the original files on 2026-12-22. Contact sheets of the picture sets and of samples of the finished bundles were looked at.
 
-- **Pixels, order and loops.** 80 sequences from the 101 slots of `KANO_ANITAB`, using 163 distinct pictures.
-  15 slots hold no animation. Slots with identical content share one sequence.
-- **Placement.** A descriptor's x and y give the object position *inside* the picture, so a part is drawn at
-  `object - (x, y)`. The victory pose shows it: torso and legs only meet this way. `multiPartFrameLosslessIr.ts` adds
-  x and y instead, which puts parts in the wrong place. That older code is unchanged.
-- **Moves inside a sequence.** `MULTI_ADJUST_XY` adds to the object position and negates x while the object is flipped.
-- **Timer.** `main_` sets the game timer to 60 Hz, and `WAIT_FOR_TIMER` waits for it.
+- **Pictures.** Every named picture decodes: 1,949 in the sprite files, 595 stage blocks, 157 title, biography and ending
+  frames. Together 2,699 distinct pictures and all but 680 of the 5,930,846 bytes in the listed picture files.
+- **Animation streams.** After an end mark a stream often goes on with its next part (the way back from a kick). The tables of
+  all ten fighters are read with those parts. Effects have their own streams outside the tables. `NULL_IMAGE` in a piece list is
+  an empty piece.
+- **Colours.** A picture header may carry its own colour table. That is proven, and so is the same table for the rest of the set.
+- **Stages.** A `*BMOD` record places blocks: depth in the high byte of the first word, mirror flag in bit 4, colour table from
+  the low bits of the first word and the high bits of the last. Every layer decodes at full width. A `*_MOD` record lists the
+  layers of a stage, front to back, with their positions.
+- **Picture files.** `MKTITLE1.GRA` and 26 others hold colour groups and LZW pictures. Their pixel values count from 0;
+  sprites and stage blocks count from 1.
+- **Placement and timer.** A header's x and y give the object position inside the picture. The game timer runs at 60 Hz.
 
 ## What is estimated
 
-- **Timing.** 25 sequences use a wait read from the code that starts the slot. The rest use 4 ticks, the most common wait.
-  None were compared with a running game. Each bundle says which applies.
-- **Some colours.** The knife uses `BLADE_P`, chosen by name. Kano pictures stored in shared files (stance, victory legs,
-  lying down) use his own palette. The heart uses `BLOOD_P`, traced earlier in the code.
-- **Flipped pictures.** They are mirrored around the object position. One pixel of error is possible.
-- **English names.** Our reading of the original frame names in `MK1.EXE`, such as `KUPPERC1`. The original names are kept in
-  each bundle.
+- **Timing.** Some sequences use a wait read from the code that starts them. The rest use 4 ticks, the most common wait.
+  None were compared with a running game.
+- **Some colours.** Tables chosen by name, such as fatality lightning, ripped heads and the number fonts. Letters are shown in
+  white because the game picks their colour. Sonya's ripped head uses one colour past the end of her table.
+- **Reptile.** He has no pictures of his own. He gets the shared ninja moves in his green colour table.
+- **Stage alignment.** Layers scroll at different speeds, so "All layers together" is one possible view.
+- **Music.** Files 001 to 01F are listed as music because of their number and length.
+- **English names.** Our reading of the original names, which are kept in each bundle.
+
+## What is unknown
+
+- `SAMPLES.DAT`: 311,976 bytes, not plain 8-bit sound for the most part, and not named in the game program.
+- 680 bytes at offset 36,476 in `MISC.GRA`.
+- 25 stage blocks that no layer uses: decoded, but their colours are unknown.
+- What 170 of the sound files are used for.
+- Scroll speeds, and where clouds, torches, monks and Shang Tsung stand in their stages.
