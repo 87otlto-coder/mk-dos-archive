@@ -4,6 +4,7 @@ const { VIEW, readStage, piecesOf, sceneAt, paint, boxOf } = require('./mk1-stag
 const LIB = require('./mk1-bridge-library.json');
 
 const RIDE = { step: 2, pixels: 4 };            // our choice: 2 pixels a tick, about the speed of a walking fighter
+const ORDER = ['whole', 'view', 'ride'];         // ScummBucket opens the first scene of a room, so the full width comes first
 const slug = module => module.replace(/_MOD$/, '').toLowerCase();
 const range = (from, to, by) => Array.from({ length: Math.max(1, Math.ceil((to - from) / by)) }, (_, i) => from + i * by);
 
@@ -17,7 +18,7 @@ function writeStage({ game, module, writeBundle, classify }) {
   const entry = `mk1:stage:${slug(under)}`, title = text => (prefix ? `${prefix}, ${text}` : text[0].toUpperCase() + text.slice(1));
   const palettes = items => [...new Set(items.map(i => i.palette.name))];
   const write = (part, text, frames, box, ticks, loop, status, note, extra) => writeBundle({
-    kind: 'stages', object: name, entry, folder: `stage.${slug(module)}.00-${part}`, title: title(text), width: box.width, height: box.height, ticks, anchor: [0, 0],
+    kind: 'stages', object: name, entry, folder: `stage.${slug(under)}.${prefix ? '90' : '00'}-${ORDER.indexOf(part) + 1}-${part}`, title: title(text), width: box.width, height: box.height, ticks, anchor: [0, 0],
     images: frames.map(items => paint(items, { ...box, sky: stage.sky })), palettes: palettes(frames[0]), loop,
     status: { pixels: 'proven', colours: 'proven', placement: 'proven', ...(frames.length > 1 ? { timing: 'estimated' } : {}), name: 'estimated', ...status },
     source: { part: 'stages', module, layers: stage.layers },
