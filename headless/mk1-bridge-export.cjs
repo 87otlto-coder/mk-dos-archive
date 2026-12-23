@@ -17,7 +17,7 @@ const { composeBlocks, stack, literalCalls, coverageOf } = require('./mk1-format
 const { loadGame } = require('./mk1-game.cjs');
 const { readStage } = require('./mk1-stages.cjs');
 const { writeStage, writeStagePieces, layerNote } = require('./mk1-stage-export.cjs');
-const { moveFacts, groundOf, groundRule, drawnFacing, groupOf } = require('./mk1-facts.cjs');
+const { moveFacts, groundOf, groundRule, drawnFacing, groupOf, orderOf } = require('./mk1-facts.cjs');
 const LIB = require('./mk1-bridge-library.json');
 
 const TOOL = 'mk-dos-archive', GAME = 'Mortal Kombat', EDITION = 'MS-DOS';
@@ -107,7 +107,7 @@ async function main() {
   const origin = extra => ({ tool: TOOL, tool_commit: commit, exporter: 'mk1-bridge-export', game: GAME, edition: EDITION, rom_sha256: game.sha, rom_file: 'MK1.EXE', ...extra });
   const classes = {}, titles = new Map(), sequences = [], shown = new Set(), folders = new Set();
   const wanted = (entry, code = null) => !args.grouped || groupOf(entry, code) !== null, drawnIn = new Set();
-  const classify = (entry, category, basis, code = null) => { const group = groupOf(entry, code); if (wanted(entry, code)) classes[entry] = { category, basis, confidence: 'name-table', ...(group ? { group } : {}) }; };
+  const classify = (entry, category, basis, code = null) => { const group = groupOf(entry, code); if (wanted(entry, code)) classes[entry] = { category, basis, confidence: 'name-table', ...(group ? { group, order: orderOf(entry, code) } : {}) }; };
 
   /** Write one picture bundle. `images` are RGBA frames of one size. */
   const writeBundle = b => {

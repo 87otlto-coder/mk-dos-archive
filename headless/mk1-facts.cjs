@@ -36,7 +36,7 @@ function moveFacts({ fighter, slots, steps, ticks, replay, folderOf = () => null
   for (const c of replay?.callbacks ?? []) events.push({ name: `Game calls ${c.symbol ?? 'an unnamed routine'}`, step: c.beforeStep, tick: clock[c.beforeStep], status: 'proven', time_status: 'estimated', basis: 'callback in the animation stream' });
   const next = rule?.next === undefined ? null : folderOf(rule.next);
   return { fragment, move: { family: fragment ? facts.fragmentsName : rule.family, order: fragment ? facts.families.length : facts.families.indexOf(rule.family), slot,
-    ...(rule ? { starts: rule.from, ends: rule.to } : {}), playback: playOf(rule, steps, loops), ...(next ? { next } : {}), ...(rule?.turns ? { turns: true } : {}), ...(rule?.travel ? { travel: { ...rule.travel, status: 'estimated', basis: 'speed read from the walk routine; not part of the pictures' } } : {}), length_ticks: clock.at(-1),
+    ...(rule ? { starts: rule.from, ends: rule.to } : {}), playback: playOf(rule, steps, loops), ...(next ? { next } : {}), ...(rule?.turns ? { turns: true } : {}), ...(rule?.action ? { action: rule.action } : {}), ...(rule?.travel ? { travel: { ...rule.travel, status: 'estimated', basis: 'speed read from the walk routine; not part of the pictures' } } : {}), length_ticks: clock.at(-1),
     status: { family: 'estimated', states: rule ? 'estimated' : 'unknown', playback: loops ? 'proven' : 'estimated', next: next ? 'estimated' : 'unknown', purpose: rule ? 'estimated' : 'unknown' },
     basis: 'our reading of the original names and pictures; not a rule of the game' }, events: events.sort((a, b) => a.tick - b.tick) };
 }
@@ -59,4 +59,9 @@ function groupOf(entry, soundCode = null, facts = FACTS) {
   const [id, g] = found[0];
   return { id: `mk1-${id}`, name: g.name, verification: 'suggested', evidence: [`${g.evidence}.`] };
 }
-module.exports = { clockOf, moveFacts, groundOf, groundRule, drawnFacing, groupOf, FACTS };
+/** Place in asset lists: the order of the groups and of what they hold, with all animation fragments at the very end. */
+function orderOf(entry, soundCode = null, facts = FACTS) {
+  const all = Object.values(facts.groups).flatMap(g => [...g.entries, ...(g.sounds ?? []).map(Number)]), at = all.findIndex(x => x === entry || (soundCode !== null && x === soundCode));
+  return at < 0 ? null : entry.endsWith('-fragments') ? all.length + at : at;
+}
+module.exports = { orderOf, clockOf, moveFacts, groundOf, groundRule, drawnFacing, groupOf, FACTS };

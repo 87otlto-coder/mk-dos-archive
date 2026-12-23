@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { clockOf, moveFacts, groundOf, groupOf, drawnFacing, FACTS } = require('./mk1-facts.cjs');
+const { clockOf, moveFacts, groundOf, groupOf, orderOf, drawnFacing, FACTS } = require('./mk1-facts.cjs');
 const LIB = require('./mk1-bridge-library.json');
 
 const facts = { families: ['Move', 'Hit'], fragmentsName: 'Bits', fragments: [2], facings: { ann: { drawn: 'right' } },
@@ -36,6 +36,12 @@ test('ground contact is the lowest visible row from the object position', () => 
 test('groups and facings come from the list alone', () => {
   assert.deepEqual([groupOf('x:ann', null, facts).name, groupOf('x:sound', 10, facts).id, groupOf('x:bob', null, facts)], ['Ann', 'mk1-ann', null]);
   assert.deepEqual([drawnFacing('ann', facts).drawn, drawnFacing('bob', facts)], ['right', null]);
+});
+test('lists follow the groups, with animation fragments last, and the walk and rest pose are named', () => {
+  assert.equal(orderOf('mk1:kano'), 0);
+  assert.ok(orderOf('mk1:kano-fragments') > orderOf('mk1:stage:arena') && orderOf('sound', 0x88) < orderOf('mk1:monks'));
+  assert.equal(orderOf('mk1:unlisted'), null);
+  assert.deepEqual([FACTS.moves[0].action, FACTS.moves[1].action, FACTS.fighters.KANO.moves[1].action], ['idle', 'walk', 'walk']);
 });
 test('the MK1 list is consistent', () => {
   const all = Object.values(FACTS.groups).flatMap(g => [...g.entries, ...(g.sounds ?? []).map(Number)]);
