@@ -36,7 +36,7 @@ function moveFacts({ fighter, slots, steps, ticks, replay, folderOf = () => null
   for (const c of replay?.callbacks ?? []) events.push({ name: `Game calls ${c.symbol ?? 'an unnamed routine'}`, step: c.beforeStep, tick: clock[c.beforeStep], status: 'proven', time_status: 'estimated', basis: 'callback in the animation stream' });
   const next = rule?.next === undefined ? null : folderOf(rule.next);
   return { fragment, move: { family: fragment ? facts.fragmentsName : rule.family, order: fragment ? facts.families.length : facts.families.indexOf(rule.family), slot,
-    ...(rule ? { starts: rule.from, ends: rule.to } : {}), playback: playOf(rule, steps, loops), ...(next ? { next } : {}), ...(rule?.turns ? { turns: true } : {}), ...(rule?.action ? { action: rule.action } : {}), ...(rule?.travel ? { travel: { ...rule.travel, status: 'estimated', basis: 'speed read from the walk routine; not part of the pictures' } } : {}), length_ticks: clock.at(-1),
+    ...(rule ? { starts: rule.from, ends: rule.to } : {}), playback: playOf(rule, steps, loops), ...(next ? { next } : {}), ...(rule?.turns ? { turns: true } : {}), ...(rule?.first ? { first: true } : {}), ...(rule?.action ? { action: rule.action } : {}), ...(rule?.travel ? { travel: { ...rule.travel, status: 'estimated', basis: 'speed read from the walk routine; not part of the pictures' } } : {}), length_ticks: clock.at(-1),
     status: { family: 'estimated', states: rule ? 'estimated' : 'unknown', playback: loops ? 'proven' : 'estimated', next: next ? 'estimated' : 'unknown', purpose: rule ? 'estimated' : 'unknown' },
     basis: 'our reading of the original names and pictures; not a rule of the game' }, events: events.sort((a, b) => a.tick - b.tick) };
 }

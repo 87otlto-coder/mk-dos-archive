@@ -46,6 +46,7 @@ test('lists follow the groups, with animation fragments last, and the walk and r
 test('the MK1 list is consistent', () => {
   const all = Object.values(FACTS.groups).flatMap(g => [...g.entries, ...(g.sounds ?? []).map(Number)]);
   assert.equal(new Set(all).size, all.length);
+  for (const family of FACTS.families) assert.ok(Object.values(FACTS.moves).filter(m => m.family === family && m.first).length < 2, `${family} opens with one move`);
   for (const [id, f] of Object.entries(FACTS.fighters)) {
     assert.ok(LIB.fighters[id]);
     for (const m of [...Object.values(FACTS.moves), ...Object.values(f.moves)]) {

@@ -33,7 +33,7 @@ estimated purpose.
   `asset_ids: "stable"` promises that an entry keeps its name, so the bridge can derive a lasting number from it.
   `order` is its place in lists: the groups in their own order, with animation fragments at the end.
 - **`extra.move`:** family, start and end state, playback (`loop`, `once`, `hold`), the bundle that usually follows, and length.
-  `action` names the plain walk (`walk`) and the rest pose (`idle`). Families are labels from `mk1-classification.json`, not a fixed list. States and follow-ups are our reading (estimated).
+  `action` names the plain walk (`walk`) and the rest pose (`idle`); `first` marks the move a family opens with. Families are labels from `mk1-classification.json`, not a fixed list. States and follow-ups are our reading (estimated).
 - **Animation fragments** (`mk1:kano-fragments`): every partial sequence, and every sequence whose purpose is unknown.
 - **`extra.events`:** when parts start, the knife appears, or a sound plays. That they happen is read from the program. The
   time follows from the waits and was not compared with a running game (`time_status: estimated`).
