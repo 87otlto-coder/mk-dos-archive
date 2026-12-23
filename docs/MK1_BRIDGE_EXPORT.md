@@ -105,3 +105,6 @@ Run on the original files on 2026-12-22 and 2026-12-23. Contact sheets of the pi
 - 25 stage blocks that no layer uses: decoded, but their colours are unknown.
 - What 169 of the sound files are used for.
 - The waits of some later parts, such as the falls after a throw.
+- How a thrown body (slots 71 to 74) gets from the air to the floor. These moves name no next move, because the bounce would hang in the air.
+- Kano's knife: the flying pictures are drawn up to about 130 pixels ahead of its position, the hit pictures at the position. A scene needs a
+  separate position for the hit.
