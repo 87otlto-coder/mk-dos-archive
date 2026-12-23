@@ -17,6 +17,11 @@ test('a move carries its family, states, playback, follow-up and timed events', 
   assert.ok(m.events.every(e => e.time_status === 'estimated'));
   assert.deepEqual(clockOf([{}, { ticks: 1 }], 4), [0, 4, 5]);
 });
+test('a move can stay on its last picture or end facing the other way', () => {
+  const own = { ...facts, moves: { ...facts.moves, 1: { family: 'Move', from: 'standing', to: 'ducking', stays: true, turns: true } } }, m = moveFacts({ fighter: 'ANN', slots: [1], ticks: 4, steps: steps(2), replay: { spans: [{ first_frame: 0 }, { first_frame: 1 }] } }, own).move;
+  assert.deepEqual([m.playback, m.turns], ['hold', true]);
+  assert.equal(moveFacts({ fighter: 'ANN', slots: [0], ticks: 4, steps: steps(2) }, own).move.turns, undefined);
+});
 test('partial and unknown sequences are kept as fragments, and unclassified fighters are left alone', () => {
   assert.equal(moveFacts({ fighter: 'ANN', slots: [2], ticks: 4, steps: steps(1) }, facts).fragment, true);
   const unknown = moveFacts({ fighter: 'ANN', slots: [77], ticks: 4, steps: steps(2), replay: { loops: true } }, facts);

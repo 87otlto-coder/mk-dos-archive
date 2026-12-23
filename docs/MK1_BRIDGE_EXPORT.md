@@ -70,6 +70,10 @@ Run on the original files on 2026-12-22 and 2026-12-23. Contact sheets of the pi
   change from the sway table to the clap table (8 ticks a picture). In the Throne Room Shang Tsung starts `EMPEROR_CLAP` (5 ticks
   a picture). Both last until the stage goes away. The full-width pictures alternate 576 ticks of rest with some clapping; that
   rhythm is ours. Shang Tsung in the Courtyard and the guards have one picture each, so they stand still.
+- **The empty Courtyard.** Every person or row is an asset of its own with its place and drawing order. The four guards are put together a
+  little differently by the game, so each has its own picture. The empty stage is a scene in which the scenery in front of the people is a
+  separate layer. Between its two walls a strip (x 175 to 679, y 140 to 156 of the full-width picture) has the sky colour: the game has no
+  picture there and the monks hide it. Shang Tsung's throne is part of his picture.
 - People in the Courtyard, Shang Tsung on his throne and the eyes in Goro's Lair are separate pieces of those scenes.
 - Full-width pictures end at the bottom of the lowest screen of the game. The separate layers still show what lies below.
 - Nothing moves by itself in Warrior Shrine. Before the end of a round only Shang Tsung's head moves in the Throne Room, and it

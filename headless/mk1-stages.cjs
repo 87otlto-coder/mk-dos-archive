@@ -108,7 +108,7 @@ function piecesOf(game, setup) {
         return [still('shang-tsung', items.filter(i => i.list === 6 && i.palette.name === 'DRAGP')), row(4, 'monks-back-row'), row(3, 'monks-front-row'), ...[...guards.values()].map((own, n) => still(`guard-${n + 1}`, own))];
       };
       return { ticks: 48, step: 8, loops: true, living: { ticks: { whole: IDLE + 288 }, speeds: [], actors, about: CLAPS('The monks clap'), people: [
-        { layer: 'shang-tsung', id: 'shang-tsung-courtyard', object: 'Shang Tsung in the Courtyard' }, { layer: 'guard-1', id: 'courtyard-guard', object: 'Courtyard guard', also: ['guard-2', 'guard-3', 'guard-4'] },
+        { layer: 'shang-tsung', id: 'shang-tsung-courtyard', object: 'Shang Tsung in the Courtyard', sequences: [{ title: 'Still', note: 'The game has one picture for him, and his throne is part of it.' }] }, { id: 'courtyard-guard', object: 'Courtyard guard', sequences: [['guard-1', 'Right, outer', 'left'], ['guard-2', 'Right, inner', 'left'], ['guard-3', 'Left, inner', 'right'], ['guard-4', 'Left, outer', 'right']].map(([layer, title, drawn]) => ({ layer, title, drawn, note: 'The game puts each of the four guards together a little differently, so each has its own picture.' })) },
         ...['back', 'front'].map(r => ({ layer: `monks-${r}-row`, id: `courtyard-monks-${r}-row`, object: `Courtyard monks, ${r} row`, sequences: [
           { title: 'Sway', pictures: [0, 6], ticks: 8, note: 'Six pictures from the table at 0xf0a.' },
           { title: 'Clap when a fighter wins', pictures: [6, 12], ticks: 8, note: 'Six pictures from the table at 0xf22. The program swaps the tables once a fighter has won the round, until the stage goes away.' }] }))] }, replaces: monks.replaces, draw: (t, stage, camera, blocks) => monks.draw(t, blocks) };
@@ -168,7 +168,7 @@ function livingScene(items, living, ticks, box, sky, view = null) {
   let run = [], back = null, flown = false;
   const flush = () => {
     if (back === null) back = paint(run, { ...box, sky });
-    else if (run.length) layers.push({ name: 'scenery', frames: [shot(run, box)] });
+    else if (run.length) layers.push({ name: 'scenery', front: run[0].list === 0, frames: [shot(run, box)] });
     run = [];
   };
   const fly = () => {
@@ -183,7 +183,7 @@ function livingScene(items, living, ticks, box, sky, view = null) {
       if (!seen.has(a)) { seen.add(a); flush(); layers.push({ name: a.name, frames: a.frames.map(f => shot(f)), steps: a.steps }); }
       continue;
     }
-    if (i.drift === undefined && !i.cycle) { run.push(i); continue; }
+    if (i.drift === undefined && !i.cycle) { if (run.length && (i.list === 0) !== (run[0].list === 0)) flush(); run.push(i); continue; }   // list 0 is drawn over the fighters
     if (i.drift !== undefined) {
       if (clouds.has(i.drift)) { clouds.get(i.drift).push(i); continue; }
       flush();
@@ -194,7 +194,7 @@ function livingScene(items, living, ticks, box, sky, view = null) {
     }
     flush();
     const { block: b, pictures, dwell } = i.cycle, dx = i.x - placed(i.picture, b.x, b.y, b.flipX).x, dy = i.y - placed(i.picture, b.x, b.y, b.flipX).y;
-    layers.push({ name: 'flame', steps: range(24).map(k => [k % 8, dwell]), frames: pictures.map(p => { const o = placed(p, b.x, b.y, b.flipX); return shot([{ ...i, picture: p, x: o.x + dx, y: o.y + dy }]); }) });
+    layers.push({ name: 'flame', front: i.list === 0, steps: range(24).map(k => [k % 8, dwell]), frames: pictures.map(p => { const o = placed(p, b.x, b.y, b.flipX); return shot([{ ...i, picture: p, x: o.x + dx, y: o.y + dy }]); }) });
   }
   flush();
   const all = layers.flatMap(l => {
