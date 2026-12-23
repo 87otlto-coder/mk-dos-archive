@@ -70,7 +70,8 @@ function writeStage({ game, module, writeBundle, classify }) {
     const fighters = known ? { fighter_places: known.fighterStarts.map((x, i) => ({ who: `Player ${i + 1}`, position: [x - stage.start - box.left, stage.floor - stage.y - box.top], facing: i ? 'left' : 'right', status: 'proven', basis: known.basis })) } : {};
     for (const { layer, id, object: called, sequences = [{ title: 'Still' }], also } of pieces.living.people) {
       const { frames } = layers.find(l => l.name === layer), own = boxOf(frames.map(f => ({ x: f.box.left, y: f.box.top, picture: f.box }))), person = `mk1:${id}`, homes = [layer, ...(also ?? [])].map(n => { const l = layers.find(x => x.name === n); const b = l.frames[0].box, flip = !!actors.find(a => a.name === n).items[0].flipX;
-        return { ...place({ ...b, height: own.height }, n), ...(also ? { which: n, mirrored: flip } : {}) }; });          // lined up at the top: scenery hides the lowest part of some
+        const p = place({ ...b, height: own.height }, n);
+        return flip ? { ...p, position: [b.left - box.left + own.width - Math.round(own.width / 2), p.position[1]], which: n, mirrored: true } : { ...p, ...(also ? { which: n } : {}) }; });          // lined up at the top: scenery hides the lowest part of some
       if (!also) homes[0] = { ...place(own, layer) };
       sequences.forEach(({ title: text, pictures = [0, 1], ticks = 60, note = '' }, n) => {
         const images = frames.slice(...pictures).map(f => { const out = Buffer.alloc(own.width * own.height * 4); for (let y = 0; y < f.box.height; y++) f.rgba.copy(out, ((y + f.box.top - own.top) * own.width + f.box.left - own.left) * 4, y * f.box.width * 4, (y + 1) * f.box.width * 4); return out; });
@@ -89,10 +90,10 @@ function writeStage({ game, module, writeBundle, classify }) {
       writeBundle({ kind: 'sprites', object: `${name} scenery`, entry: `mk1:${name.toLowerCase()}-scenery`, folder: `${name.toLowerCase()}-scenery.${String(list).padStart(3, '0')}`, title: `Layer ${n + 1} of ${lists.length} from the back${list === 0 ? ', in front of the fighters' : ''}`, width: own.width, height: own.height, ticks: 60, anchor: [Math.round(own.width / 2), own.height], images: [paint(drawn, own)], palettes: palettes(drawn),
         status: proven, source: { part: 'sprites', module, layers: names }, note: `Scenery of ${from} (${names.join(', ')}) without the people, at full width and see-through where nothing is drawn.`, extra: { homes: [place(own, `list-${list}`)], scroll_speed: stage.speed[list], anchor_meaning: 'the middle of the bottom edge, chosen by us' } });
     });
-    classify(`mk1:${name.toLowerCase()}-scenery`, 'platform', from);
+    classify(`mk1:${name.toLowerCase()}-scenery`, 'scenery', from);
     writeBundle({ kind: 'stages', object: `${name}, empty`, entry: `${entry}-empty`, folder: `stage.${slug(under)}-empty.00`, title: 'Whole stage without its people', width: box.width, height: box.height, ticks: 60, anchor: [0, 0], images: [paint(scenery, { ...box, sky: stage.sky })], palettes: palettes(scenery),
       status: { ...proven, arrangement: 'authored' }, source: { part: 'stages', module, layers: stage.layers }, note: `Built from ${from} like the full stage, with ${[...seen.values()].length} kinds of people left out. The game never shows it empty: leaving them out is our choice, and every remaining piece stands where the game has it. The people are separate assets with their places.`,
-      extra: { sky: stage.sky, floor: stage.floor, screen_at: [-box.left, -box.top], floor_in_picture: stage.floor - stage.y - box.top, ...fighters, people: [...seen.values()] } });
+      extra: { same_places_as: entry, sky: stage.sky, floor: stage.floor, screen_at: [-box.left, -box.top], floor_in_picture: stage.floor - stage.y - box.top, ...fighters, people: [...seen.values()] } });
     classify(`${entry}-empty`, 'level', from);
   };
   const read = { timing: { status: 'estimated', basis: 'waits read from the game code; not compared with a running game' } };
