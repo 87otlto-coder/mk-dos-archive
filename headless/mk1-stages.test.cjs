@@ -61,6 +61,13 @@ test('a living scene keeps moving pieces apart, repeats clouds over the width, a
   assert.deepEqual([s.first[5 * 4], s.first[464 * 4], s.first[0], s.first[4], s.first[(600 + 9) * 4]], [1, 1, 2, 9, 2]);
   assert.throws(() => livingScene([cloud], { speeds: [0.4], flyers }, 1000, box, [9, 9, 9]), /do not fit/);
 });
+test('people in a stage are kept as their own pieces with their own steps', () => {
+  const man = { ...block(1, 5, 0, 0), list: 1 }, floor = { ...block(2, 0, 0, 0), list: 1 }, box = { left: 0, top: 0, width: 9, height: 1 };
+  const actors = items => [{ name: 'man', items: items.filter(i => i === man), frames: [[man], [{ ...man, x: 6 }]], steps: [[0, 8], [1, 5]] }];
+  const s = livingScene([floor, man], { speeds: [], actors }, 13, box, [9, 9, 9]);
+  assert.deepEqual(s.layers.map(l => [l.name, l.steps, l.frames.map(f => f.box.left)]), [['man', [[0, 8], [1, 5]], [5, 6]]]);
+  assert.ok(s.first.equals(paint([floor, man], { ...box, sky: [9, 9, 9] })));
+});
 test('the join settings name waits that fit together', () => {
   for (const j of [...Object.values(LIB.joins), ...Object.values(LIB.effectJoins)]) { assert.ok(!j.waits || (j.code && j.waits.every(w => w > 0))); assert.ok((j.holds?.length ?? 0) <= (j.waits?.length ?? 0)); }
 });

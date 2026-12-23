@@ -40,6 +40,9 @@ const placed = (s, x, y, flipX) => ({ x: x - (flipX ? s.width - 1 - s.x : s.x), 
  * The moving pieces of a stage. Each returns drawable things {list, picture, palette, x, y, depth, flipX, fixed} for a time in
  * ticks and a camera position; `fixed` things ignore the camera. `replaces(block, list)` hides a layer block they stand in for.
  */
+const range = n => Array.from({ length: n }, (_, i) => i);
+const IDLE = 576;                // our choice: ticks of rest before the clapping in a full-width scene
+const CLAPS = who => ` ${who} here every now and then; in the game that happens when a fighter wins the round, and lasts until the stage goes away.`;
 function piecesOf(game, setup) {
   const routine = game.codeAt('MULTI_PLANE'), sprite = o => { const s = game.sprites.get(o); if (!s) throw new Error('no stage picture'); return s; };
   const named = n => sprite(game.dataAt(n)), i16 = o => (game.u16(o) << 16) >> 16, at = (table, i) => sprite(game.u32(table + 4 * i));
@@ -64,11 +67,16 @@ function piecesOf(game, setup) {
   switch (setup - routine) {
     case 0x6b: {                                                      // Goro's Lair: six pairs of eyes behind the wall
       const table = 0xa36, first = named('eyeturn1'), spots = []; for (let q = 0xa0c; game.u16(q); q += 4) spots.push([i16(q), i16(q + 2)]);
-      return { ticks: 224, step: 8, loops: true, note: 'The eyes start at a random point of their cycle in the game; the starting points here are ours.',
-        draw: (t, stage) => spots.map(([x, y], i) => part(at(table, (Math.floor(t / 8) + i * 5) % 28), stage.start + x + first.x, stage.y + y + first.y, { list: 9, order: i, palette: game.palette('eyez2') })) };
+      const eyes = (t, stage) => spots.map(([x, y], i) => part(at(table, (Math.floor(t / 8) + i * 5) % 28), stage.start + x + first.x, stage.y + y + first.y, { list: 9, order: i, palette: game.palette('eyez2') }));
+      const actors = (items, view) => items.filter(i => i.list === 9 && i.palette.name === 'eyez2').map((i, n) => ({ name: `eyes-${n + 1}`, items: [i], frames: range(28).map(k => [view(eyes(k * 8, view.stage)[i.order])]), steps: range(28).map(k => [k, 8]) }));
+      return { ticks: 224, step: 8, loops: true, living: { ticks: { whole: 224 }, speeds: [], actors }, note: 'The eyes start at a random point of their cycle in the game; the starting points here are ours.',
+        draw: eyes };
     }
     case 0x174: {                                                     // Throne Room: Shang Tsung turns his head after the camera
-      return { ticks: 8, step: 8, loops: false, draw: (t, stage, camera) => {
+      // EMPEROR_CLAP: once a fighter has won the round he claps, 5 ticks a picture, until the stage goes away.
+      const body = o => game.frameParts(o).map((q, i) => part(sprite(q), 0x22e, 0x2a, { list: 4, depth: 1, order: i, palette: game.palette('YANG_P') })), claps = range(4).map(i => game.u32(0x12822 + 4 * i));
+      const actors = (items, view) => { const own = items.filter(i => i.list === 4 && i.palette.name === 'YANG_P'); return [{ name: 'shang-tsung', items: own, frames: [own, ...claps.map(o => body(o).map(view))], steps: [[0, IDLE], ...range(14).flatMap(() => range(4).map(k => [k + 1, 5]))] }]; };
+      return { ticks: 8, step: 8, loops: false, living: { ticks: { whole: IDLE + 280 }, speeds: [], actors, about: CLAPS('Shang Tsung claps') }, draw: (t, stage, camera) => {
         const turn = camera <= 0xa9 ? 3 : Math.min(6, Math.floor(Math.abs(0x24d - camera) / 60));
         return game.frameParts(game.u32(0x1283a + 4 * turn)).map((o, i) => part(sprite(o), 0x22e, 0x2a, { list: 4, depth: 1, order: i, palette: game.palette('YANG_P') }));
       } };
@@ -91,7 +99,15 @@ function piecesOf(game, setup) {
     }
     case 0x686: {                                                     // Courtyard: two rows of monks
       const monks = swap([{ list: 3, table: 0xf0a, count: 6, corner: true }, { list: 4, table: 0xf0a, count: 6, corner: true }], 8);
-      return { ticks: 48, step: 8, loops: true, replaces: monks.replaces, draw: (t, stage, camera, blocks) => monks.draw(t, blocks) };
+      // DO_A11_BACKGROUND+847: once a fighter has won the round the table of sways makes way for the table of claps.
+      const actors = items => {
+        const row = (list, name) => { const own = items.filter(i => i.list === list && i.cycle), as = table => range(6).map(k => own.map(i => ({ ...i, picture: at(table, k) }))); return { name, items: own, frames: [...as(0xf0a), ...as(0xf22)], steps: [...range(IDLE / 8).map(k => [k % 6, 8]), ...range(36).map(k => [6 + k % 6, 8])] }; };
+        const guards = new Map(), side = i => Math.floor((i.x + 125) / 140);
+        for (const i of items) if (i.list === 2 && i.palette.name === 'DRAGP') guards.set(side(i), [...(guards.get(side(i)) ?? []), i]);
+        const still = (name, own) => ({ name, items: own, frames: [own], steps: [[0, 1]] });
+        return [still('shang-tsung', items.filter(i => i.list === 6 && i.palette.name === 'DRAGP')), row(4, 'monks-back-row'), row(3, 'monks-front-row'), ...[...guards.values()].map((own, n) => still(`guard-${n + 1}`, own))];
+      };
+      return { ticks: 48, step: 8, loops: true, living: { ticks: { whole: IDLE + 288 }, speeds: [], actors, about: CLAPS('The monks clap'), people: [['shang-tsung', 'shang-tsung-courtyard', 'Shang Tsung in the Courtyard'], ['guard-1', 'courtyard-guard', 'Courtyard guard']] }, replaces: monks.replaces, draw: (t, stage, camera, blocks) => monks.draw(t, blocks) };
     }
     case 0x695: return { ticks: 1, step: 1, loops: false, draw: () => [] };       // nothing moves
     default: throw new Error(`unknown stage set-up routine ${game.codeNear(setup)}`);
@@ -139,10 +155,11 @@ function boxOf(items) {
 /**
  * A stage as separate pieces that move by themselves, for a scene that repeats without a jump. Things that stand still are merged.
  * Clouds come back every 459 pixels, so copies that far apart fill any width. Returns the still back picture and, from back to
- * front, layers with `frames` ({rgba, box}) and either `dwell` (ticks per frame), `period` (ticks to drift one gap) or a `path`.
+ * front, layers with `frames` ({rgba, box}) and `steps` ([frame, ticks]), `period` (ticks to drift one gap) or a `path`.
  */
 const CLOUD_GAP = 459;
-function livingScene(items, living, ticks, box, sky) {
+function livingScene(items, living, ticks, box, sky, view = null) {
+  const actors = living.actors?.(items, view) ?? [], actorOf = new Map(actors.flatMap(a => a.items.map(i => [i, a]))), seen = new Set();
   const layers = [], clouds = new Map(), shot = (list, b = boxOf(list)) => ({ rgba: paint(list, b), box: b });
   let run = [], back = null, flown = false;
   const flush = () => {
@@ -157,6 +174,11 @@ function livingScene(items, living, ticks, box, sky) {
     f.pictures.forEach((p, i) => { const start = f.first + i * every; layers.push({ name: `silhouette-${i + 1}`, frames: [shot([{ picture: p, palette: f.palette, x: 0, y: f.y }])], shown: [start, start + slide], path: [[start, from], [start + slide, from + slide * f.speed]] }); });
   };
   for (const i of items) {
+    if (actorOf.has(i)) {
+      const a = actorOf.get(i);
+      if (!seen.has(a)) { seen.add(a); flush(); layers.push({ name: a.name, frames: a.frames.map(f => shot(f)), steps: a.steps }); }
+      continue;
+    }
     if (i.drift === undefined && !i.cycle) { run.push(i); continue; }
     if (i.drift !== undefined) {
       if (clouds.has(i.drift)) { clouds.get(i.drift).push(i); continue; }
@@ -168,7 +190,7 @@ function livingScene(items, living, ticks, box, sky) {
     }
     flush();
     const { block: b, pictures, dwell } = i.cycle, dx = i.x - placed(i.picture, b.x, b.y, b.flipX).x, dy = i.y - placed(i.picture, b.x, b.y, b.flipX).y;
-    layers.push({ name: 'flame', dwell, frames: pictures.map(p => { const o = placed(p, b.x, b.y, b.flipX); return shot([{ ...i, picture: p, x: o.x + dx, y: o.y + dy }]); }) });
+    layers.push({ name: 'flame', steps: range(24).map(k => [k % 8, dwell]), frames: pictures.map(p => { const o = placed(p, b.x, b.y, b.flipX); return shot([{ ...i, picture: p, x: o.x + dx, y: o.y + dy }]); }) });
   }
   flush();
   const all = layers.flatMap(l => {
