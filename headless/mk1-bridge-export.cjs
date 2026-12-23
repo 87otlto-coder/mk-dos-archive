@@ -3,10 +3,11 @@
 /**
  * Write everything that can be decoded from the original MS-DOS Mortal Kombat 1 as ScummBucketBridge bundles.
  *
- *   node headless/mk1-bridge-export.cjs --game <folder with MK1.EXE> --out <new folder> [--fighter KANO] [--replace]
+ *   node headless/mk1-bridge-export.cjs --game <folder with MK1.EXE> --out <new folder> [--fighter KANO | --grouped] [--replace]
  *
  * Result: <out>/bundles/<name>/{bundle.json|sound.json, ...}, <out>/bundles/classification.json, <out>/export_summary.json
- * and <out>/COVERAGE.md. With --fighter only that fighter's own sequences are written.
+ * and <out>/COVERAGE.md. With --fighter only that fighter's own sequences are written, with --grouped only the assets that
+ * mk1-classification.json already puts in a group.
  * The game folder is only read. The output holds game art and must stay outside Git; the command refuses a folder inside one.
  */
 const crypto = require('node:crypto'), fs = require('node:fs'), path = require('node:path');
@@ -16,6 +17,7 @@ const { composeBlocks, stack, literalCalls, coverageOf } = require('./mk1-format
 const { loadGame } = require('./mk1-game.cjs');
 const { readStage } = require('./mk1-stages.cjs');
 const { writeStage, writeStagePieces, layerNote } = require('./mk1-stage-export.cjs');
+const { moveFacts, groundOf, groundRule, drawnFacing, groupOf, orderOf } = require('./mk1-facts.cjs');
 const LIB = require('./mk1-bridge-library.json');
 
 const TOOL = 'mk-dos-archive', GAME = 'Mortal Kombat', EDITION = 'MS-DOS';
@@ -27,13 +29,15 @@ const base = file => path.posix.basename(file).replace(/\.[^.]+$/, '');
 const uniq = list => [...new Set(list)];
 
 function parseArgs(argv) {
-  const out = { fighter: null, replace: false };
+  const out = { fighter: null, replace: false, grouped: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--replace') out.replace = true;
+    else if (argv[i] === '--grouped') out.grouped = true;
     else if (['--game', '--out', '--fighter'].includes(argv[i]) && argv[i + 1]) out[argv[i].slice(2)] = argv[++i];
     else throw new Error(`unknown or incomplete option ${argv[i]}`);
   }
-  if (!out.game || !out.out) throw new Error('usage: node headless/mk1-bridge-export.cjs --game <MK1 folder> --out <new folder> [--fighter KANO] [--replace]');
+  if (!out.game || !out.out) throw new Error('usage: node headless/mk1-bridge-export.cjs --game <MK1 folder> --out <new folder> [--fighter KANO | --grouped] [--replace]');
+  if (out.fighter && out.grouped) throw new Error('--fighter and --grouped cannot be used together');
   if (out.fighter) {
     out.fighter = out.fighter.toUpperCase();
     if (!LIB.fighters[out.fighter]) throw new Error(`no fighter ${out.fighter}; available: ${Object.keys(LIB.fighters).join(', ')}`);
@@ -102,12 +106,14 @@ async function main() {
   fs.writeFileSync(path.join(target, 'export_summary.json'), JSON.stringify({ tool: TOOL, complete: false }));   // so --replace works after a failed run
   const origin = extra => ({ tool: TOOL, tool_commit: commit, exporter: 'mk1-bridge-export', game: GAME, edition: EDITION, rom_sha256: game.sha, rom_file: 'MK1.EXE', ...extra });
   const classes = {}, titles = new Map(), sequences = [], shown = new Set(), folders = new Set();
-  const classify = (entry, category, basis) => { classes[entry] = { category, basis, confidence: 'name-table' }; };
+  const wanted = (entry, code = null) => !args.grouped || groupOf(entry, code) !== null, drawnIn = new Set();
+  const classify = (entry, category, basis, code = null) => { const group = groupOf(entry, code); if (wanted(entry, code)) classes[entry] = { category, basis, confidence: 'name-table', ...(group ? { group, order: orderOf(entry, code) } : {}) }; };
 
   /** Write one picture bundle. `images` are RGBA frames of one size. */
   const writeBundle = b => {
     if (folders.has(b.folder)) throw new Error(`two bundles want the folder ${b.folder}`);
     folders.add(b.folder);
+    if (!wanted(b.entry)) return;
     const n = (titles.get(b.entry + b.title) ?? 0) + 1;
     titles.set(b.entry + b.title, n);
     const title = n > 1 ? `${b.title} (${n})` : b.title, dir = path.join(bundles, b.folder), written = new Map();
@@ -135,11 +141,12 @@ async function main() {
   };
 
   /** A sequence of steps, each made of one or more pictures. */
-  const writeSteps = ({ object, folder, title, steps, replay, swap, order, timing, table: tableName, slots, spans, note = '', placement }) => {
+  const writeSteps = ({ object, folder, title, steps, replay, swap, order, timing, table: tableName, slots, spans, note = '', placement, facts, home }) => {
     const pieces = steps.map(s => s.parts.map(o => part(o, swap))), used = uniq(pieces.flat());
-    used.forEach(p => shown.add(p.offset));
+    used.forEach(p => { shown.add(p.offset); if (wanted(`mk1:${object.id}`)) drawnIn.add(p.offset); });
     const byStep = new Map(steps.map((s, i) => [i, pieces[i]]));
     const c = composeSteps(steps.map((s, i) => ({ target: i, x: s.x ?? 0, y: s.y ?? 0, flipped: s.flipped ?? false })), i => byStep.get(i));
+    const ground = groundOf(c), facing = drawnFacing(home?.id ?? object.id);
     const colours = used.some(p => p.missing || !['attached', 'run', 'traced'].includes(p.basis)) ? 'estimated' : 'proven';
     const basis = uniq(used.map(p => `${p.palette}: ${LIB.paletteBasis[p.basis]}`));
     if (used.some(p => p.missing)) basis.push('some pixels use a colour number past the end of the colour table; shown in black');
@@ -152,10 +159,15 @@ async function main() {
         + `Colours ${colours} (${basis.join('; ')}). ${steps.length > 1 ? `Timing estimated (${timing.basis}). ` : ''}The English name is our reading of the original names.${note ? ` ${note}` : ''}`,
       extra: { timing: { status: 'estimated', basis: timing.basis, ticks_per_frame: timing.ticks, code_sites: timing.sites ?? [] }, ...(spans ? { parts: spans } : {}), original_frames: pieces.map(l => l.map(p => p.name).join('+')), colour_basis: basis,
         anchor_meaning: 'the object position used by the game, near the top of a standing fighter; not the feet',
+        ...(facts ? { move: facts.move, events: facts.events } : {}), ...(facing ? { facing: { ...facing, mirror: true } } : {}),
+        ...(home?.ground ? { position: { placement_offset: [0, home.ground.offset], ground_contact: ground, moves_object_by: [replay?.end?.x ?? 0, replay?.end?.y ?? 0],
+          status: { origin: 'proven', placement_offset: home.ground.status, ground_contact: 'proven', moves_object_by: 'proven' },
+          basis: `placement_offset goes from the object position to the floor line: ${home.ground.basis}. One value serves every move, so changing moves does not shift the fighter. ground_contact is the lowest visible row of each frame; the game does not line it up per picture.` } } : {}),
         steps: steps.map(s => ({ x: s.x ?? 0, y: s.y ?? 0, flipped: !!s.flipped, no_wait: !!s.held, ...(s.ticks ? { ticks: s.ticks } : {}) })), ...(replay ? { callbacks: replay.callbacks, loop_returns_to_start_position: replay.loopIsClosed } : {}) } });
     classify(`mk1:${object.id}`, object.category, 'original frame names in MK1.EXE');
   };
   const guess = why => ({ ticks: DEFAULT_DWELL, basis: `${why}; ${DEFAULT_DWELL} ticks is the most common wait in the game code` });
+  const soundEntry = code => { const file = game.sounds.get(code); if (!file) throw new Error(`the game lists no file for sound ${code}`); return `mk1:sound:${slug(base(file))}`; };
   const objects = LIB.objects.map(o => ({ ...o, test: new RegExp(o.symbol) }));
   const nameOf = o => game.sprites.get(o).name;
   const setOf = o => (/\d[a-z]$/.test(nameOf(o)) ? nameOf(o).slice(0, -1) : nameOf(o).replace(/\d.*$/, ''));     // torch1a -> torch1, KSTANCE3 -> KSTANCE
@@ -164,7 +176,7 @@ async function main() {
   const dwell = dwellSites(game.exe, game.codeBase, game.code, game.dataAt('A9')), skipped = [], bodies = new Map(), done = new Set();
   const chosen = args.fighter ? [args.fighter] : Object.keys(LIB.fighters);
   for (const id of chosen) {
-    const f = LIB.fighters[id], body = { id: slug(id), name: f.name, category: f.category }, swap = f.recolour ? f : null, groups = new Map();
+    const f = LIB.fighters[id], body = { id: slug(id), name: f.name, category: f.category, ground: groundRule(id) }, swap = f.recolour ? f : null, groups = new Map();
     bodies.set(id, body);
     const others = new RegExp(Object.entries(LIB.codeNames).filter(([k]) => k !== id).map(([, v]) => v).join('|'));
     for (const entry of game.tables.find(t => t.symbol === f.table).entries) {
@@ -176,7 +188,9 @@ async function main() {
       const usable = entry.parts.filter(p => replayStream(p).steps.some(s => game.frameParts(s.target).length)), many = usable.length > 1;
       const plan = LIB.joins[`${id}:${entry.index}`] ?? (f.ownMoves ? undefined : LIB.joins[entry.index]) ?? {};
       const near = pickDwell((dwell[entry.index] ?? []).filter(s => !s.near || !others.test(s.near)));
-      const replay = many ? joinParts(usable, plan, near ?? DEFAULT_DWELL) : replays[0], steps = replay.steps.map(s => ({ ...s, parts: game.frameParts(s.target) }));
+      // A wait traced for this slot wins; the second number is for the part that repeats.
+      const traced = many ? null : LIB.slotWaits[id]?.[entry.index], replay = many ? joinParts(usable, plan, near ?? DEFAULT_DWELL) : replays[0];
+      const steps = replay.steps.map((s, i) => ({ ...s, parts: game.frameParts(s.target), ...(traced ? { ticks: traced.length > 1 && i >= replay.loopStart ? traced[1] : traced[0] } : {}) }));
       const key = JSON.stringify([steps.map(s => [s.parts, s.x, s.y, s.flipped, s.held, s.ticks]), replay.loops, replay.loopStart, replay.callbacks]);
       if (groups.has(key)) groups.get(key).slots.push(entry.index); else groups.set(key, { slots: [entry.index], plan: many ? plan : null, steps, replay });
     }
@@ -187,11 +201,14 @@ async function main() {
       if (key) { if (done.has(key)) continue; done.add(key); }
       const label = isBody ? slots.map(i => f.moves[i] ?? (f.ownMoves ? undefined : LIB.moves[i])).find(Boolean) ?? first : found.title ?? slots.map(i => LIB.slotTitles[i]).find(Boolean) ?? first;
       const sites = slots.flatMap(i => dwell[i] ?? []).filter(s => !s.near || !others.test(s.near)), wait = pickDwell(sites), parts = replay.spans?.length;
+      const folderOf = slot => { const g = [...groups.values()].find(x => x.slots.includes(slot)); return g ? `${body.id}.${String(g.slots[0]).padStart(3, '0')}` : null; };
+      const facts = isBody && !found ? moveFacts({ fighter: id, slots, steps, ticks: wait ?? DEFAULT_DWELL, replay, folderOf }) : null;
+      for (const e of facts?.events ?? []) if (e.sound_code !== undefined) e.sound = soundEntry(e.sound_code);
       const joined = plan && { ticks: wait ?? DEFAULT_DWELL, basis: plan.waits?.length >= parts ? `waits of all ${parts} parts read from the game code (${plan.code}); not compared with a running game`
         : plan.waits ? `waits of ${plan.waits.length} of ${parts} parts read from the game code (${plan.code}); the rest reuse the last one` : `${wait !== null ? 'the wait of the first part was read from the game code' : `${DEFAULT_DWELL} ticks is the most common wait in the game code`}; the waits of the other parts are not traced` };
-      writeSteps({ object: isBody ? body : object, folder: `${body.id}.${String(slots[0]).padStart(3, '0')}`, title: label, steps, replay, swap, order: 'proven', table: f.table, slots, spans: replay.spans,
+      writeSteps({ object: facts?.fragment ? { ...body, id: `${body.id}-fragments`, name: `${body.name}, animation fragments` } : isBody ? body : object, home: isBody && !found ? body : undefined, facts, folder: `${body.id}.${String(slots[0]).padStart(3, '0')}`, title: label, steps, replay, swap, order: 'proven', table: f.table, slots, spans: replay.spans,
         note: [f.note, plan && `This move is stored in ${parts} parts that the game plays one after another${replay.loops ? '; it repeats from the loop point' : ''}. They are joined here.`, plan?.note].filter(Boolean).join(' '),
-        timing: joined ?? (wait !== null ? { ticks: wait, basis: 'wait read from the game code that starts this slot; not compared with a running game', sites } : guess('no fixed wait found for this slot')) });
+        timing: joined ?? (steps[0].ticks ? { ticks: steps[0].ticks, basis: 'wait read from the game code that plays this slot; not compared with a running game', sites } : wait !== null ? { ticks: wait, basis: 'wait read from the game code that starts this slot; not compared with a running game', sites } : guess('no fixed wait found for this slot')) });
     }
   }
 
@@ -295,10 +312,11 @@ async function main() {
       const wav = await game.read(f.path), fmt = wav.indexOf('fmt '), data = wav.indexOf('data');
       if (wav.toString('latin1', 0, 4) !== 'RIFF' || fmt < 0 || data < 0) throw new Error(`${f.path} is not a WAV file`);
       const seconds = Math.min(wav.readUInt32LE(data + 4), wav.length - data - 8) / wav.readUInt32LE(fmt + 16);
+      if (!wanted(`mk1:sound:${slug(id)}`, code)) continue;
       const name = known?.[0] ?? `${music ? 'Music' : 'Sound'} ${id}`, folder = `${music ? 'music' : 'sound'}.${slug(id)}`, entry = `mk1:sound:${slug(id)}`, dir = path.join(bundles, folder);
       fs.mkdirSync(dir);
       fs.writeFileSync(path.join(dir, 'audio.wav'), wav);
-      classify(entry, music ? 'music' : 'sound-effect', known ? `original function ${known[1]} in MK1.EXE` : music ? 'sound number and length' : 'sound table in MK1.EXE');
+      classify(entry, music ? 'music' : 'sound-effect', known ? `original function ${known[1]} in MK1.EXE` : music ? 'sound number and length' : 'sound table in MK1.EXE', code);
       const why = known ? `The game function ${known[1]} plays it, and the English name is our reading of that function name.` : music ? 'Listed as music because of its number and length. That is estimated and was not checked by ear.' : `What it is used for is unknown, so it keeps its file name.${who.length ? ` Played by ${who.join(', ')}.` : ''}`;
       fs.writeFileSync(path.join(dir, 'sound.json'), JSON.stringify({
         schema: 'soundbundle/1', id: entry, name, label: 'raw', note: `Original file ${f.path}, copied unchanged. ${why}${code === null ? ' The game program does not list this file.' : ''}`,
@@ -309,27 +327,27 @@ async function main() {
       sounds.push({ folder, name, file: f.path, seconds, music, named: !!known });
     }
   }
-  fs.writeFileSync(path.join(bundles, 'classification.json'), JSON.stringify({ schema: 1, rom_sha256: game.sha, entries: classes }, null, 2));
+  fs.writeFileSync(path.join(bundles, 'classification.json'), JSON.stringify({ schema: 1, rom_sha256: game.sha, asset_ids: 'stable', entries: classes }, null, 2));
 
   // ---- coverage: distinct pictures and the share of each file's bytes ------------------------------------------------------------
   const ranges = new Map(), add = (file, at, used) => { if (!ranges.has(file)) ranges.set(file, new Map()); ranges.get(file).set(at, used); };
-  for (const o of shown) { const s = game.sprites.get(o); add(s.file, s.at, s.used); }
-  if (!args.fighter) for (const t of game.tiles.values()) add(t.file, t.at, t.used);
+  for (const o of drawnIn) { const s = game.sprites.get(o); add(s.file, s.at, s.used); }
+  if (!args.fighter && !args.grouped) for (const t of game.tiles.values()) add(t.file, t.at, t.used);
   const files = {};
   for (const g of game.graphics.filter(g => g?.bytes)) {
-    const p = !args.fighter && game.pictures.find(x => x.path === g.path);
+    const p = !args.fighter && !args.grouped && game.pictures.find(x => x.path === g.path);
     if (p) files[g.path] = { distinct_pictures: p.frames.length, bytes_used: g.bytes.length, file_bytes: g.bytes.length, gaps: [] };
     else { const c = coverageOf(ranges.get(g.path) ?? new Map(), g.bytes); files[g.path] = { distinct_pictures: ranges.get(g.path)?.size ?? 0, ...c }; }
   }
   const total = k => Object.values(files).reduce((n, f) => n + f[k], 0), kinds = k => sequences.filter(s => s.kind === k);
   const label = (k, v) => sequences.filter(s => s.status[k] === v).length;
-  const summary = { tool: TOOL, complete: true, tool_commit: commit, game: GAME, edition: EDITION, rom_sha256: game.sha, fighter: args.fighter, distinct_pictures: total('distinct_pictures'), bytes_used: total('bytes_used'), file_bytes: total('file_bytes'),
+  const summary = { tool: TOOL, complete: true, tool_commit: commit, game: GAME, edition: EDITION, rom_sha256: game.sha, fighter: args.fighter, grouped_only: args.grouped, distinct_pictures: total('distinct_pictures'), bytes_used: total('bytes_used'), file_bytes: total('file_bytes'),
     bundles: sequences.length + sounds.length, assets: Object.keys(classes).length, sprite_sequences: kinds('sprites').length, stage_pictures: kinds('stages').length, picture_files: kinds('pictures').length,
     colours: { proven: label('colours', 'proven'), estimated: label('colours', 'estimated'), unknown: label('colours', 'unknown') }, frame_order_estimated: label('order', 'estimated'), moves_joined_from_parts: sequences.filter(s => s.joined_parts > 1).length,
     waits_read: sequences.filter(s => s.wait_read).length, waits_guessed: sequences.filter(s => s.status.timing && !s.wait_read).length,
     sound_files: sounds.length, music_files: sounds.filter(s => s.music).length, sounds_without_a_known_use: sounds.filter(s => !s.named && !s.music).length, files, sequences, sounds, skipped };
   fs.writeFileSync(path.join(target, 'export_summary.json'), JSON.stringify(summary, null, 2));
-  if (!args.fighter) fs.writeFileSync(path.join(target, 'COVERAGE.md'), coverageText(summary, game));
+  if (!args.fighter && !args.grouped) fs.writeFileSync(path.join(target, 'COVERAGE.md'), coverageText(summary, game));
   console.log(JSON.stringify({ out: target, ...summary, files: undefined, sequences: undefined, sounds: undefined, skipped: skipped.length }, null, 2));
 }
 

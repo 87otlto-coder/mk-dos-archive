@@ -68,6 +68,11 @@ test('people in a stage are kept as their own pieces with their own steps', () =
   assert.deepEqual(s.layers.map(l => [l.name, l.steps, l.frames.map(f => f.box.left)]), [['man', [[0, 8], [1, 5]], [5, 6]]]);
   assert.ok(s.first.equals(paint([floor, man], { ...box, sky: [9, 9, 9] })));
 });
+test('scenery in front of the fighters is a layer of its own', () => {
+  const box = { left: 0, top: 0, width: 9, height: 1 }, at = (list, x) => ({ ...block(1, x, 0, 0), list });
+  const s = livingScene([at(2, 0), at(1, 1), at(0, 2)], { speeds: [] }, 9, box, [9, 9, 9]);
+  assert.deepEqual(s.layers.map(l => [l.name, l.front]), [['scenery', true]]);
+});
 test('the join settings name waits that fit together', () => {
   for (const j of [...Object.values(LIB.joins), ...Object.values(LIB.effectJoins)]) { assert.ok(!j.waits || (j.code && j.waits.every(w => w > 0))); assert.ok((j.holds?.length ?? 0) <= (j.waits?.length ?? 0)); }
 });

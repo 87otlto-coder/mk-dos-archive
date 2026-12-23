@@ -10,6 +10,7 @@ npm run export:mk1 -- --game "F:\Dev\MKEXT\FIXTURES\mk1\mk1" --out "F:\Dev\ROMMA
 
 `--fighter KANO` writes only that fighter's own sequences. The game folder is only read. The output holds game art: the
 command refuses a folder inside a Git checkout, and replaces an older export of its own only with `--replace`.
+`--grouped` writes only the assets that already have a group (the Kano and Courtyard pilot).
 `COVERAGE.md` in the output says what the export covers and what is missing.
 
 | File | What it does |
@@ -19,7 +20,30 @@ command refuses a folder inside a Git checkout, and replaces an older export of 
 | `headless/mk1-stages.cjs` | builds a fighting stage as the game draws it, for any time and camera position |
 | `headless/mk1-stage-export.cjs` | writes the stages, camera rides and moving pieces |
 | `headless/mk1-bridge-library.json` | our choices (colour rules, object groups, English names) and the waits read from the program |
+| `headless/mk1-classification.json` | what belongs together, what a move is for and what follows it, facings, floor line and timed events |
+| `headless/mk1-facts.cjs` | puts those readings and the measured facts beside each sequence |
 | `headless/mk1-bridge-export.cjs` | writes the bundles and the coverage report |
+
+## Groups, moves and places (pilot: Kano and the Courtyard)
+
+Only Kano and the Courtyard have these facts so far. Each fact has its own label, so a proven position is not mixed up with an
+estimated purpose.
+
+- **Groups.** `classification.json` gives each entry a `group`. A group says what belongs together; `category` still says what it is.
+  `asset_ids: "stable"` promises that an entry keeps its name, so the bridge can derive a lasting number from it.
+  `order` is its place in lists: the groups in their own order, with animation fragments at the end.
+- **`extra.move`:** family, start and end state, playback (`loop`, `once`, `hold`), the bundle that usually follows, and length.
+  `action` names the plain walk (`walk`) and the rest pose (`idle`); `first` marks the move a family opens with. Families are labels from `mk1-classification.json`, not a fixed list. States and follow-ups are our reading (estimated).
+- **Animation fragments** (`mk1:kano-fragments`): every partial sequence, and every sequence whose purpose is unknown.
+- **`extra.events`:** when parts start, the knife appears, or a sound plays. That they happen is read from the program. The
+  time follows from the waits and was not compared with a running game (`time_status: estimated`).
+- **`extra.facing`:** the side the pictures were drawn facing. There is one set of pictures; the other side is their mirror image.
+- **`extra.position`:** kept apart from facing and travel. The frame `anchor` is the game's object position. `placement_offset` goes
+  from there to the floor line (Kano: 112 rows, in every sequence). `ground_contact` is the lowest visible row of each frame.
+  `moves_object_by` is what the animation itself adds to the position. Walking speed is in `extra.move.travel`.
+- **Stage people** have `extra.homes`: where they stand in the full-width picture, and their place in the drawing order.
+  The empty Courtyard is our arrangement (`arrangement: authored`); every piece left in it stands where the game has it.
+- **Walking backwards** is its own sequence (slot 3): same facing, 1.6 pixels a tick against 2.0 forwards.
 
 ## What is proven
 
@@ -47,6 +71,10 @@ Run on the original files on 2026-12-22 and 2026-12-23. Contact sheets of the pi
   change from the sway table to the clap table (8 ticks a picture). In the Throne Room Shang Tsung starts `EMPEROR_CLAP` (5 ticks
   a picture). Both last until the stage goes away. The full-width pictures alternate 576 ticks of rest with some clapping; that
   rhythm is ours. Shang Tsung in the Courtyard and the guards have one picture each, so they stand still.
+- **The empty Courtyard.** Every person or row is an asset of its own with its place and drawing order. The four guards are put together a
+  little differently by the game, so each has its own picture. The empty stage is a scene in which the scenery in front of the people is a
+  separate layer. Between its two walls a strip (x 175 to 679, y 140 to 156 of the full-width picture) has the sky colour: the game has no
+  picture there and the monks hide it. Shang Tsung's throne is part of his picture.
 - People in the Courtyard, Shang Tsung on his throne and the eyes in Goro's Lair are separate pieces of those scenes.
 - Full-width pictures end at the bottom of the lowest screen of the game. The separate layers still show what lies below.
 - Nothing moves by itself in Warrior Shrine. Before the end of a round only Shang Tsung's head moves in the Throne Room, and it
@@ -78,3 +106,6 @@ Run on the original files on 2026-12-22 and 2026-12-23. Contact sheets of the pi
 - 25 stage blocks that no layer uses: decoded, but their colours are unknown.
 - What 169 of the sound files are used for.
 - The waits of some later parts, such as the falls after a throw.
+- How a thrown body (slots 71 to 74) gets from the air to the floor. These moves name no next move, because the bounce would hang in the air.
+- Kano's knife: the flying pictures are drawn up to about 130 pixels ahead of its position, the hit pictures at the position. A scene needs a
+  separate position for the hit.
