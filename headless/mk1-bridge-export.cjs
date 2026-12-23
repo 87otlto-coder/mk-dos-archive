@@ -117,6 +117,11 @@ async function main() {
       if (!written.has(digest)) { written.set(digest, `frames/${String(written.size).padStart(4, '0')}.png`); fs.writeFileSync(path.join(dir, written.get(digest)), png); }
       return { file: written.get(digest), sha256: digest, ticks: b.ticks[i] ?? b.ticks, anchor: b.anchor };
     });
+    if (b.scene) {
+      fs.mkdirSync(path.join(dir, 'scene', 'data'), { recursive: true });
+      for (const [name, data] of b.scene.files) fs.writeFileSync(path.join(dir, 'scene', name), data);
+      fs.writeFileSync(path.join(dir, 'scene', 'scene.json'), JSON.stringify(b.scene.scene, null, 1));
+    }
     const loop = b.loop ?? { enabled: false, verified: false, start: 0 }, weak = Object.entries(b.status).filter(([k, v]) => v !== 'proven' && k !== 'name').map(([k, v]) => `${k} ${v}`);
     fs.writeFileSync(path.join(dir, 'bundle.json'), JSON.stringify({
       schema: 'animbundle/1', id: `mk1:${b.folder.replace(/\./g, ':')}`, name: `${b.object} - ${title}`, label: 'decoded', note: b.note,

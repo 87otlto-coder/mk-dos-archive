@@ -50,7 +50,7 @@ function piecesOf(game, setup) {
     const pics = game.frameParts(c.table).map(sprite), lead = placed(pics[0], c.x, c.y).x;
     let shift = 0;
     for (let k = 0; k <= t; k += 8) if (lead + Math.floor(c.speed * k) + shift > 319) shift -= 459;
-    return pics.map((s, i) => part(s, c.x + Math.floor(c.speed * t) + shift, c.y, { list: c.list, fixed: true, order: n * 10 + i, palette }));
+    return pics.map((s, i) => part(s, c.x + Math.floor(c.speed * t) + shift, c.y, { list: c.list, fixed: true, order: n * 10 + i, palette, drift: n }));
   });
   const moon = () => [part(named('MOON'), 72, 15, { list: 4, fixed: true, palette: game.palette('MOON_p') })];
   /** Layer blocks that the game swaps for the pictures of a table. */
@@ -59,7 +59,7 @@ function piecesOf(game, setup) {
     draw: (t, blocks) => blocks.map(({ block: b, list }) => {
       const r = rows.find(q => q.list === list && (q.depth === undefined || q.depth === b.depth)), s = at(r.table, Math.floor(t / dwell) % r.count);
       // Monks keep the top left corner of their block; flames hang on their object point, which is the corner of the block.
-      return { ...b, picture: s, ...(r.corner ? {} : placed(s, b.x, b.y, b.flipX)), list };
+      return { ...b, picture: s, ...(r.corner ? {} : placed(s, b.x, b.y, b.flipX)), list, cycle: { block: b, dwell, pictures: Array.from({ length: r.count }, (_, i) => at(r.table, i)) } };
     }) });
   switch (setup - routine) {
     case 0x6b: {                                                      // Goro's Lair: six pairs of eyes behind the wall
@@ -78,14 +78,16 @@ function piecesOf(game, setup) {
       for (let q = 0xcfa; game.u32(q); q += 8, v += 2) clouds.push(cloud(game.u32(q), i16(q + 4), i16(q + 6), game.u16(v) / 65536, 2));
       const sky = drawClouds(clouds, game.palette('MOON_p'));
       const mountains = Array.from({ length: 6 }, (_, i) => part(at(0xc6a, i), first.x, 0x94 + first.y, { list: 4, fixed: true, order: i, palette: game.palette('MOUNT2P') }));
-      return { ticks: 288, step: 3, loops: false, note: 'The game picks one of eight silhouettes at random each time; this one is number 1.',
+      // MULTI_PLANE+26b: wait 32 ticks, slide until past the right edge, wait 288 ticks, slide once more.
+      const flyers = { pictures: Array.from({ length: 8 }, (_, i) => at(0xca6, i)), from: -80, y: 37, speed: 1.6, first: 32, pause: 288, palette: game.palette('MOON_p') };
+      return { ticks: 288, step: 3, loops: false, living: { ticks: { view: 4590, whole: 9180 }, speeds: clouds.map(c => c.speed), flyers }, note: 'The game picks one of eight silhouettes at random each time; this one is number 1.',
         draw: t => [...moon(), ...mountains, ...sky(t), ...(t < 32 ? [] : [part(at(0xca6, 0), -80 + Math.floor((t - 32) * 1.6), 37, { list: 3, fixed: true, palette: game.palette('MOON_p') })])] };
     }
     case 0x23b: return { ticks: 1, step: 1, loops: false, draw: moon };           // Warrior Shrine: the moon alone
     case 0x3e6: {                                                     // Palace Gates: three clouds, burning torches
       const clouds = drawClouds([[0xde6, 0x10], [0xdf6, 0x9d], [0xde6, 0x137]].map(([table, x]) => cloud(table, x, 0x1c, 0x6666 / 65536, 6)), game.palette('cloud_p'));
       const flames = swap([{ list: 0, depth: 4, table: 0xe4a, count: 8 }, { list: 1, depth: 3, table: 0xe2a, count: 8 }, { list: 1, depth: 2, table: 0xe0a, count: 8 }], 4);
-      return { ticks: 288, step: 4, loops: false, whole: { ticks: 32, step: 4, clouds: 0 }, replaces: flames.replaces, draw: (t, stage, camera, blocks, cloudTime = t) => [...clouds(cloudTime), ...flames.draw(t, blocks)] };
+      return { ticks: 288, step: 4, loops: false, living: { ticks: { view: 1152, whole: 1152 }, speeds: [0.4, 0.4, 0.4] }, replaces: flames.replaces, draw: (t, stage, camera, blocks) => [...clouds(t), ...flames.draw(t, blocks)] };
     }
     case 0x686: {                                                     // Courtyard: two rows of monks
       const monks = swap([{ list: 3, table: 0xf0a, count: 6, corner: true }, { list: 4, table: 0xf0a, count: 6, corner: true }], 8);
@@ -97,13 +99,13 @@ function piecesOf(game, setup) {
 }
 
 /** Everything to draw at tick `t` with the fighters' camera at `camera`, in drawing order and in screen coordinates. */
-function sceneAt(game, stage, pieces, t, camera, only = null, cloudTime = t) {
+function sceneAt(game, stage, pieces, t, camera, only = null) {
   const all = [], swapped = [];
   for (const layer of stage.layers) for (const b of game.layers.get(layer.name).blocks) {
     const block = { ...b, x: b.x + layer.x, y: b.y + layer.y, list: layer.list };
     if (pieces.replaces?.(block, layer.list)) swapped.push({ block, list: layer.list }); else all.push(block);
   }
-  all.push(...pieces.draw(t, stage, camera, swapped, cloudTime));
+  all.push(...pieces.draw(t, stage, camera, swapped));
   return DRAW_ORDER.filter(l => only === null || l === only).flatMap(list => all.filter(i => i.list === list).sort(byDepth)
     .map(i => (i.fixed ? i : { ...i, x: i.x - cameraOf(stage, list, camera), y: i.y - stage.y })));
 }
@@ -133,4 +135,61 @@ function boxOf(items) {
   const left = Math.min(...items.map(i => i.x)), top = Math.min(...items.map(i => i.y));
   return { left, top, width: Math.max(...items.map(i => i.x + i.picture.width)) - left, height: Math.max(...items.map(i => i.y + i.picture.height)) - top };
 }
-module.exports = { VIEW, readStage, cameraOf, byDepth, placed, piecesOf, sceneAt, paint, boxOf };
+
+/**
+ * A stage as separate pieces that move by themselves, for a scene that repeats without a jump. Things that stand still are merged.
+ * Clouds come back every 459 pixels, so copies that far apart fill any width. Returns the still back picture and, from back to
+ * front, layers with `frames` ({rgba, box}) and either `dwell` (ticks per frame), `period` (ticks to drift one gap) or a `path`.
+ */
+const CLOUD_GAP = 459;
+function livingScene(items, living, ticks, box, sky) {
+  const layers = [], clouds = new Map(), shot = (list, b = boxOf(list)) => ({ rgba: paint(list, b), box: b });
+  let run = [], back = null, flown = false;
+  const flush = () => {
+    if (back === null) back = paint(run, { ...box, sky });
+    else if (run.length) layers.push({ name: 'scenery', frames: [shot(run, box)] });
+    run = [];
+  };
+  const fly = () => {
+    const f = living.flyers, right = box.left + box.width, wide = Math.max(...f.pictures.map(p => p.width)), from = Math.min(f.from, box.left - wide), slide = Math.ceil((right - from) / f.speed);
+    const every = Math.floor((ticks - f.first) / f.pictures.length);
+    if (every < slide + f.pause) throw new Error('the silhouettes do not fit in the loop');
+    f.pictures.forEach((p, i) => { const start = f.first + i * every; layers.push({ name: `silhouette-${i + 1}`, frames: [shot([{ picture: p, palette: f.palette, x: 0, y: f.y }])], shown: [start, start + slide], path: [[start, from], [start + slide, from + slide * f.speed]] }); });
+  };
+  for (const i of items) {
+    if (i.drift === undefined && !i.cycle) { run.push(i); continue; }
+    if (i.drift !== undefined) {
+      if (clouds.has(i.drift)) { clouds.get(i.drift).push(i); continue; }
+      flush();
+      if (living.flyers && !flown) { flown = true; fly(); }
+      const parts = [i], layer = { name: `cloud-${i.drift + 1}`, parts };
+      clouds.set(i.drift, parts); layers.push(layer);
+      continue;
+    }
+    flush();
+    const { block: b, pictures, dwell } = i.cycle, dx = i.x - placed(i.picture, b.x, b.y, b.flipX).x, dy = i.y - placed(i.picture, b.x, b.y, b.flipX).y;
+    layers.push({ name: 'flame', dwell, frames: pictures.map(p => { const o = placed(p, b.x, b.y, b.flipX); return shot([{ ...i, picture: p, x: o.x + dx, y: o.y + dy }]); }) });
+  }
+  flush();
+  const all = layers.flatMap(l => {
+    if (!l.parts) return [l];
+    const frame = shot(l.parts), b = frame.box, turns = Math.max(1, Math.round(ticks * living.speeds[+l.name.slice(6) - 1] / CLOUD_GAP)), copies = [];
+    for (let x = b.left - CLOUD_GAP * Math.ceil((b.left + CLOUD_GAP - box.left) / CLOUD_GAP + 1); x < box.left + box.width; x += CLOUD_GAP) if (x + CLOUD_GAP + b.width > box.left) copies.push(x - b.left);
+    return copies.map((shift, n) => ({ name: `${l.name}-copy-${n + 1}`, frames: [frame], shift, period: ticks / turns, gap: CLOUD_GAP }));
+  });
+  return { back, layers: all, first: flatten(back, all, box) };
+}
+/** The picture of a living scene at its first moment. */
+function flatten(back, layers, box) {
+  const out = Buffer.from(back);
+  for (const l of layers) {
+    if (l.shown) continue;                      // silhouettes come later
+    const { rgba, box: b } = l.frames[0], left = b.left + (l.shift ?? 0) - box.left, top = b.top - box.top;
+    for (let y = Math.max(0, -top); y < b.height && y + top < box.height; y++) for (let x = Math.max(0, -left); x < b.width && x + left < box.width; x++) {
+      const o = (y * b.width + x) * 4;
+      if (rgba[o + 3]) rgba.copy(out, ((y + top) * box.width + x + left) * 4, o, o + 4);
+    }
+  }
+  return out;
+}
+module.exports = { livingScene, VIEW, readStage, cameraOf, byDepth, placed, piecesOf, sceneAt, paint, boxOf };

@@ -1,6 +1,8 @@
 'use strict';
 /** Writes the fighting stages and their moving pieces as bundles: what the player sees, a camera ride, and the whole stage. */
-const { VIEW, readStage, piecesOf, sceneAt, paint, boxOf } = require('./mk1-stages.cjs');
+const crypto = require('node:crypto');
+const { encodePng } = require('./mk1-bridge.cjs');
+const { VIEW, livingScene, readStage, piecesOf, sceneAt, paint, boxOf } = require('./mk1-stages.cjs');
 const LIB = require('./mk1-bridge-library.json');
 
 const RIDE = { step: 2, pixels: 4 };            // our choice: 2 pixels a tick, about the speed of a walking fighter
@@ -13,21 +15,50 @@ function layerNote(stage, name) {
   return speed === 1 ? 'It scrolls together with the floor.' : speed === 0 ? 'It does not scroll.' : `It scrolls at ${Math.round(speed * 1000) / 10}% of the speed of the floor.`;
 }
 
+/** The same as a ScummBucket scene (format 5) and its data files: every piece keeps its own picture and moves by itself. */
+function composedScene({ back, layers }, ticks, box) {
+  const files = new Map(), ms = t => Math.round(t * 1000 / 60), duration = ms(ticks);
+  const ref = (width, height, rgba) => { const png = encodePng(width, height, rgba), sha256 = crypto.createHash('sha256').update(png).digest('hex'); files.set(`data/${sha256}`, png); return { path: `data/${sha256}`, sha256 }; };
+  const scene = { version: 5, size: [box.width, box.height], camera: [0, 0], source: { kind: 'mk1-stage' }, palettes: {}, sequences: {}, entities: [], occlusion_masks: {}, motion: {}, duration_ms: duration, background: ref(box.width, box.height, back) };
+  layers.forEach((l, i) => {
+    const id = `foreground-${String(i).padStart(2, '0')}-${l.name}`, rounds = l.dwell ? 3 : 1, all = Array.from({ length: rounds }, () => l.frames).flat(), dwell = l.dwell ?? ticks;   // three rounds make whole milliseconds
+    const pictures = new Map(l.frames.map(f => [f, ref(f.box.width, f.box.height, f.rgba)]));
+    scene.sequences[id] = { provenance: { kind: 'mk1-stage', piece: l.name }, frames: all.map((f, n) => ({ ...pictures.get(f), offset: [f.box.left - box.left, f.box.top - box.top], duration_ms: ms((n + 1) * dwell) - ms(n * dwell) })) };
+    const state = (at, visible) => ({ at_ms: at, sequence: id, position: [0, 0], depth: i, scale_percent: 100, phase_ms: 0, loop: true, visible, draw_order: 0 });
+    scene.entities.push({ id, states: l.shown ? [state(0, false), state(ms(l.shown[0]), true), state(ms(l.shown[1]), false)] : [state(0, true)] });
+    if (l.path) { const x0 = l.frames[0].box.left; scene.motion[id] = { times: [0, ...l.path.map(p => ms(p[0]))], positions: [[Math.round(l.path[0][1]) - x0, 0], ...l.path.map(p => [Math.round(p[1]) - x0, 0])] }; }
+    if (l.period) {
+      const times = [], positions = [], jumps = [];
+      for (let t = 0; t < ticks - 0.5; t += l.period) { if (t) jumps.push(ms(t)); times.push(ms(t), ms(t + l.period) - 1); positions.push([l.shift, 0], [l.shift + l.gap, 0]); }
+      scene.motion[id] = { times, positions, jumps };
+    }
+  });
+  return { scene, files };
+}
+
 function writeStage({ game, module, writeBundle, classify }) {
   const { under = module, prefix = '' } = LIB.fightStages[module], stage = readStage(game, module), pieces = piecesOf(game, stage.setup), [name] = LIB.stages[under];
   const entry = `mk1:stage:${slug(under)}`, title = text => (prefix ? `${prefix}, ${text}` : text[0].toUpperCase() + text.slice(1));
   const palettes = items => [...new Set(items.map(i => i.palette.name))];
-  const write = (part, text, frames, box, ticks, loop, status, note, extra) => writeBundle({
+  const write = (part, text, frames, box, ticks, loop, status, note, extra, scene) => writeBundle({ scene,
     kind: 'stages', object: name, entry, folder: `stage.${slug(under)}.${prefix ? '90' : '00'}-${ORDER.indexOf(part) + 1}-${part}`, title: title(text), width: box.width, height: box.height, ticks, anchor: [0, 0],
-    images: frames.map(items => paint(items, { ...box, sky: stage.sky })), palettes: palettes(frames[0]), loop,
+    images: scene ? [scene.first] : frames.map(items => paint(items, { ...box, sky: stage.sky })), palettes: palettes(frames[0]), loop,
     status: { pixels: 'proven', colours: 'proven', placement: 'proven', ...(frames.length > 1 ? { timing: 'estimated' } : {}), name: 'estimated', ...status },
     source: { part: 'stages', module, layers: stage.layers },
     note: `Built from ${module} in MK1.EXE the way the game does: sky colour, layers, scroll speeds and moving pieces are read from the game data and program. ${note}${pieces.note ? ` ${pieces.note}` : ''} It was not compared with a running game. The stage name is our reading.`,
     extra: { sky: stage.sky, camera: { start: stage.start, left: stage.left, right: stage.right, y: stage.y }, floor: stage.floor, scroll_speed: stage.layers.map(l => ({ layer: l.name, speed: stage.speed[l.list] })), ...extra } });
 
+  const lively = (part, text, box, note, extra) => {
+    const ticks = pieces.living.ticks[part], items = sceneAt(game, stage, pieces, 0, stage.start), made = livingScene(items, pieces.living, ticks, box, stage.sky);
+    const speed = pieces.living.flyers ? '' : ' The clouds move 0.4% slower than in the game, so that the scene can repeat without a jump.';
+    const flying = pieces.living.flyers ? ' In the game one silhouette, picked at random, flies past twice; here all eight take a turn.' : '';
+    write(part, text, [items], box, 60, undefined, { timing: 'estimated' }, `${note} Every moving piece is a separate layer with the speed and waits read from the program.${flying}${speed}`,
+      { ...extra, split: { title: title(`${text} (timing estimated)`), kind: 'loop' }, composed_scene: 'scene/scene.json', loop_ticks: ticks }, { first: made.first, ...composedScene(made, ticks, box) });
+  };
   const read = { timing: { status: 'estimated', basis: 'waits read from the game code; not compared with a running game' } };
   const view = range(0, pieces.ticks, pieces.step).map(t => sceneAt(game, stage, pieces, t, stage.start));
-  write('view', prefix ? 'starting view' : 'as on screen when a fight starts', view, { left: 0, top: 0, ...VIEW }, pieces.step, view.length > 1 ? { enabled: true, verified: pieces.loops, start: 0 } : undefined, {},
+  if (pieces.living) lively('view', 'as on screen when a fight starts', { left: 0, top: 0, ...VIEW }, 'The 320 by 200 screen with the camera at its starting place, without the fighters.', read);
+  else write('view', prefix ? 'starting view' : 'as on screen when a fight starts', view, { left: 0, top: 0, ...VIEW }, pieces.step, view.length > 1 ? { enabled: true, verified: pieces.loops, start: 0 } : undefined, {},
     `The 320 by 200 screen with the camera at its starting place, without the fighters.${view.length > 1 ? ` The waits come from the program.${pieces.loops ? '' : ' The moving things in the sky do not repeat exactly, so there is a small jump where it starts again.'}` : ''}`, read);
 
   const stops = range(stage.left, stage.right + 1, RIDE.pixels), ride = stops.map((x, i) => sceneAt(game, stage, pieces, i * RIDE.step, x));
@@ -36,9 +67,14 @@ function writeStage({ game, module, writeBundle, classify }) {
 
   classify(entry, 'level', `${under} in MK1.EXE`);
   if (prefix) return;                           // its layers are those of the stage above
-  const whole = pieces.whole ?? { ticks: pieces.loops ? pieces.ticks : 1, step: pieces.step };
-  const frames = range(0, whole.ticks, whole.step).map(t => sceneAt(game, stage, pieces, t, stage.start, null, whole.clouds)), box = boxOf(frames.flat());
-  write('whole', 'whole stage lined up as at the start of a fight', frames, box, whole.step, frames.length > 1 ? { enabled: true, verified: pieces.loops || !!pieces.whole, start: 0 } : undefined, {},
+  if (pieces.living) {
+    const all = boxOf(range(0, 32, 4).flatMap(t => sceneAt(game, stage, { ...pieces, draw: (...a) => pieces.draw(...a).filter(i => i.drift === undefined) }, t, stage.start)));   // flames change height
+    lively('whole', 'whole stage lined up as at the start of a fight', all, 'Every layer at full width, lined up as it is when a fight starts. The game draws the sky only as wide as the screen; here the clouds go on over the full width.', { ...read, screen_at: [-all.left, -all.top] });
+    return;
+  }
+  const whole = { ticks: pieces.loops ? pieces.ticks : 1, step: pieces.step };
+  const frames = range(0, whole.ticks, whole.step).map(t => sceneAt(game, stage, pieces, t, stage.start)), box = boxOf(frames.flat());
+  write('whole', 'whole stage lined up as at the start of a fight', frames, box, whole.step, frames.length > 1 ? { enabled: true, verified: pieces.loops, start: 0 } : undefined, {},
     'Every layer at full width, lined up as it is when a fight starts. The layers shift against each other as the camera moves. Clouds, moon and mountains belong to the screen, so they stand only where the starting screen is.', { ...read, screen_at: [-box.left, -box.top] });
 }
 

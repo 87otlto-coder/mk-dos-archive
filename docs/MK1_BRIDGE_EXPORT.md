@@ -39,6 +39,11 @@ Run on the original files on 2026-12-22 and 2026-12-23. Contact sheets of the pi
   pictures, 8 ticks each, top left corner kept in place. Palace Gates: three kinds of flame, 4 ticks each, and three drifting
   clouds. The Pit: moon, mountains, ten clouds and one of eight silhouettes picked at random. Warrior Shrine: moon. Goro's Lair:
   six pairs of eyes, 8 ticks. Throne Room: Shang Tsung, whose head follows the camera.
+- The full-width pictures of The Pit and Palace Gates, and their fight-start views, are ScummBucket scenes in which every cloud,
+  torch and silhouette is a separate moving piece (`scene/scene.json` in the bundle). Speeds and waits come from the program.
+  Ours: the clouds go on over the full width (the game draws only one screen of sky), all eight silhouettes take a turn (the game
+  picks one and sends it past twice), and the Palace clouds move 0.4% slower so that the scene repeats without a jump.
+- Nothing moves by itself in Warrior Shrine. In the Throne Room only Shang Tsung's head moves, and it follows the camera.
 - **Moves in several parts.** A slot's parts are one move. The program plays a part, waits for a hit, a button or the landing, and
   plays on. The export joins them; `extra.parts` in each bundle says where each part starts and how long the program holds it.
   Example: Liu Kang's fireball is part 1, part 2 while the fireball appears, a hold of 32 ticks, then one last picture.

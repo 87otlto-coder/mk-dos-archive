@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { joinParts } = require('./mk1-bridge.cjs');
-const { readStage, cameraOf, sceneAt, paint, boxOf } = require('./mk1-stages.cjs');
+const { livingScene, readStage, cameraOf, sceneAt, paint, boxOf } = require('./mk1-stages.cjs');
 const { layerNote } = require('./mk1-stage-export.cjs');
 const LIB = require('./mk1-bridge-library.json');
 
@@ -50,6 +50,16 @@ test('things fixed to the screen ignore the camera, and swapped blocks are not d
   const pieces = { replaces: b => b.list === 1, draw: (t, s, camera, blocks) => [{ ...block(2, 3, 4, 0), list: 9, fixed: true }, ...blocks.map(({ block: b, list }) => ({ ...b, list, picture: picture(2) }))] };
   const items = sceneAt(game, stage, pieces, 0, 90);
   assert.deepEqual(items.map(i => [i.x, i.picture.indices[0]]), [[3, 2], [-10, 2], [-30, 2]]);
+});
+test('a living scene keeps moving pieces apart, repeats clouds over the width, and starts with the right picture', () => {
+  const cloud = { ...block(1, 5, 0, 0), fixed: true, drift: 0 }, back = block(2, 0, 0, 0), front = block(2, 9, 1, 0), wing = { ...picture(1), x: 0, y: 0 };
+  const flyers = { pictures: [wing, wing], from: -80, y: 0, speed: 1.6, first: 32, pause: 288, palette };
+  const box = { left: 0, top: 0, width: 600, height: 2 }, s = livingScene([back, cloud, front], { speeds: [0.4], flyers }, 4590, box, [9, 9, 9]);
+  assert.deepEqual(s.layers.map(l => l.name), ['silhouette-1', 'silhouette-2', 'cloud-1-copy-1', 'cloud-1-copy-2', 'cloud-1-copy-3', 'scenery']);
+  const clouds = s.layers.filter(l => l.period);
+  assert.deepEqual(clouds.map(l => [l.shift, l.period, l.gap]), [[-459, 1147.5, 459], [0, 1147.5, 459], [459, 1147.5, 459]]);
+  assert.deepEqual([s.first[5 * 4], s.first[464 * 4], s.first[0], s.first[4], s.first[(600 + 9) * 4]], [1, 1, 2, 9, 2]);
+  assert.throws(() => livingScene([cloud], { speeds: [0.4], flyers }, 1000, box, [9, 9, 9]), /do not fit/);
 });
 test('the join settings name waits that fit together', () => {
   for (const j of [...Object.values(LIB.joins), ...Object.values(LIB.effectJoins)]) { assert.ok(!j.waits || (j.code && j.waits.every(w => w > 0))); assert.ok((j.holds?.length ?? 0) <= (j.waits?.length ?? 0)); }
