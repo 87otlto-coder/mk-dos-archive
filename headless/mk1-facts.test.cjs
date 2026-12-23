@@ -49,9 +49,10 @@ test('the MK1 list is consistent', () => {
   for (const family of FACTS.families) assert.ok(Object.values(FACTS.moves).filter(m => m.family === family && m.first).length < 2, `${family} opens with one move`);
   for (const [id, f] of Object.entries(FACTS.fighters)) {
     assert.ok(LIB.fighters[id]);
-    for (const m of [...Object.values(FACTS.moves), ...Object.values(f.moves)]) {
+    const rules = f.ownMoves ? f.moves : { ...FACTS.moves, ...f.moves };
+    for (const m of Object.values(rules)) {
       assert.ok(FACTS.families.includes(m.family) && FACTS.states.includes(m.from) && FACTS.states.includes(m.to), JSON.stringify(m));
-      assert.ok(m.next === undefined || FACTS.moves[m.next]?.from === m.to, `the move after ${JSON.stringify(m)} starts in another state`);
+      assert.ok(m.next === undefined || m.cuts || rules[m.next === 0 ? f.stance ?? 0 : m.next]?.from === m.to, `the move after ${JSON.stringify(m)} starts in another state`);
     }
   }
 });

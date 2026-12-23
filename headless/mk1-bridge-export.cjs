@@ -141,7 +141,7 @@ async function main() {
   };
 
   /** A sequence of steps, each made of one or more pictures. */
-  const writeSteps = ({ object, folder, title, steps, replay, swap, order, timing, table: tableName, slots, spans, note = '', placement, facts, home }) => {
+  const writeSteps = ({ object, folder, title, steps, replay, swap, order, timing, table: tableName, slots, spans, note = '', placement, home = object.body, facts = home && object.body ? moveFacts({ fighter: home.fighter, slots: [null], steps, ticks: timing.ticks }) : null }) => {
     const pieces = steps.map(s => s.parts.map(o => part(o, swap))), used = uniq(pieces.flat());
     used.forEach(p => { shown.add(p.offset); if (wanted(`mk1:${object.id}`)) drawnIn.add(p.offset); });
     const byStep = new Map(steps.map((s, i) => [i, pieces[i]]));
@@ -166,6 +166,7 @@ async function main() {
         steps: steps.map(s => ({ x: s.x ?? 0, y: s.y ?? 0, flipped: !!s.flipped, no_wait: !!s.held, ...(s.ticks ? { ticks: s.ticks } : {}) })), ...(replay ? { callbacks: replay.callbacks, loop_returns_to_start_position: replay.loopIsClosed } : {}) } });
     classify(`mk1:${object.id}`, object.category, 'original frame names in MK1.EXE');
   };
+  const fragmentsOf = body => ({ ...body, id: `${body.id}-fragments`, name: `${body.name}, animation fragments` });
   const guess = why => ({ ticks: DEFAULT_DWELL, basis: `${why}; ${DEFAULT_DWELL} ticks is the most common wait in the game code` });
   const soundEntry = code => { const file = game.sounds.get(code); if (!file) throw new Error(`the game lists no file for sound ${code}`); return `mk1:sound:${slug(base(file))}`; };
   const objects = LIB.objects.map(o => ({ ...o, test: new RegExp(o.symbol) }));
@@ -176,7 +177,7 @@ async function main() {
   const dwell = dwellSites(game.exe, game.codeBase, game.code, game.dataAt('A9')), skipped = [], bodies = new Map(), done = new Set();
   const chosen = args.fighter ? [args.fighter] : Object.keys(LIB.fighters);
   for (const id of chosen) {
-    const f = LIB.fighters[id], body = { id: slug(id), name: f.name, category: f.category, ground: groundRule(id) }, swap = f.recolour ? f : null, groups = new Map();
+    const f = LIB.fighters[id], body = { fighter: id, id: slug(id), name: f.name, category: f.category, ground: groundRule(id) }, swap = f.recolour ? f : null, groups = new Map();
     bodies.set(id, body);
     const others = new RegExp(Object.entries(LIB.codeNames).filter(([k]) => k !== id).map(([, v]) => v).join('|'));
     for (const entry of game.tables.find(t => t.symbol === f.table).entries) {
@@ -199,14 +200,14 @@ async function main() {
       const object = !found ? body : found.perFighter ? { ...found, id: `${body.id}-${found.id}`, name: `${f.name} ${found.name}` } : found;
       const isBody = !found || found.id === 'shang-tsung', key = found && !found.perFighter && !isBody ? JSON.stringify([steps.map(s => s.parts)]) : null;
       if (key) { if (done.has(key)) continue; done.add(key); }
-      const label = isBody ? slots.map(i => f.moves[i] ?? (f.ownMoves ? undefined : LIB.moves[i])).find(Boolean) ?? first : found.title ?? slots.map(i => LIB.slotTitles[i]).find(Boolean) ?? first;
+      const label = isBody ? slots.map(i => f.moves[i] ?? (f.ownMoves ? undefined : LIB.moves[i])).find(Boolean) ?? first.replace(/^.*ST(?:AN|ND|ANC|ANCE)(\d)$/, 'Stance still $1') : found.title ?? slots.map(i => LIB.slotTitles[i]).find(Boolean) ?? first;
       const sites = slots.flatMap(i => dwell[i] ?? []).filter(s => !s.near || !others.test(s.near)), wait = pickDwell(sites), parts = replay.spans?.length;
       const folderOf = slot => { const g = [...groups.values()].find(x => x.slots.includes(slot)); return g ? `${body.id}.${String(g.slots[0]).padStart(3, '0')}` : null; };
-      const facts = isBody && !found ? moveFacts({ fighter: id, slots, steps, ticks: wait ?? DEFAULT_DWELL, replay, folderOf }) : null;
+      const facts = isBody ? moveFacts({ fighter: id, slots, steps, ticks: wait ?? DEFAULT_DWELL, replay, folderOf }) : null;
       for (const e of facts?.events ?? []) if (e.sound_code !== undefined) e.sound = soundEntry(e.sound_code);
       const joined = plan && { ticks: wait ?? DEFAULT_DWELL, basis: plan.waits?.length >= parts ? `waits of all ${parts} parts read from the game code (${plan.code}); not compared with a running game`
         : plan.waits ? `waits of ${plan.waits.length} of ${parts} parts read from the game code (${plan.code}); the rest reuse the last one` : `${wait !== null ? 'the wait of the first part was read from the game code' : `${DEFAULT_DWELL} ticks is the most common wait in the game code`}; the waits of the other parts are not traced` };
-      writeSteps({ object: facts?.fragment ? { ...body, id: `${body.id}-fragments`, name: `${body.name}, animation fragments` } : isBody ? body : object, home: isBody && !found ? body : undefined, facts, folder: `${body.id}.${String(slots[0]).padStart(3, '0')}`, title: label, steps, replay, swap, order: 'proven', table: f.table, slots, spans: replay.spans,
+      writeSteps({ object: facts?.fragment ? fragmentsOf(body) : isBody ? body : object, home: isBody ? body : undefined, facts, folder: `${body.id}.${String(slots[0]).padStart(3, '0')}`, title: label, steps, replay, swap, order: 'proven', table: f.table, slots, spans: replay.spans,
         note: [f.note, plan && `This move is stored in ${parts} parts that the game plays one after another${replay.loops ? '; it repeats from the loop point' : ''}. They are joined here.`, plan?.note].filter(Boolean).join(' '),
         timing: joined ?? (steps[0].ticks ? { ticks: steps[0].ticks, basis: 'wait read from the game code that plays this slot; not compared with a running game', sites } : wait !== null ? { ticks: wait, basis: 'wait read from the game code that starts this slot; not compared with a running game', sites } : guess('no fixed wait found for this slot')) });
     }
@@ -221,7 +222,7 @@ async function main() {
       const owner = Object.entries(LIB.fighters).find(([, f]) => f.frames && new RegExp(f.frames).test(name));
       if (hit?.perFighter) { const [, f] = Object.entries(LIB.fighters).find(([, x]) => x.palette === ruleFor(name).palette); const b = [...bodies.values()].find(x => x.name === f.name); return { ...hit, id: `${b.id}-${hit.id}`, name: `${f.name} ${hit.name}` }; }
       if (hit) return hit;
-      if (owner) return bodies.get(owner[0]);
+      if (owner) { const b = bodies.get(owner[0]); return { ...fragmentsOf(b), body: b }; }      // a fighter's picture in no slot
       throw new Error(`no object for ${name}`);
     };
     const titleOf = o => Object.entries(LIB.titles).find(([k]) => new RegExp(k).test(nameOf(o)))?.[1];

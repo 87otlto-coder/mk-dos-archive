@@ -2,13 +2,13 @@
   "about": "What belongs together, what a move is for, and what usually follows it. These are readings of the original names and pictures, so everything here is estimated unless it says otherwise. Families are labels, not a fixed list: any fighter or game may use others.",
   "families": ["Stand and move", "Punches", "Kicks", "Block and throw", "Special moves", "Getting hit", "Thrown and held", "Win and fatality"],
   "fragmentsName": "Animation fragments",
-  "states": ["standing", "ducking", "air", "floor", "held"],
+  "states": ["standing", "ducking", "air", "floor", "held", "handstand", "gone"],
   "groups": {
     "kano": {"name": "Kano", "entries": ["mk1:kano", "mk1:kano-knife", "mk1:kano-heart", "mk1:kano-severed-head", "mk1:tym-kano", "mk1:kano-fragments"], "sounds": ["0x088", "0x099", "0x08a", "0x08b"], "evidence": "Original picture and function names in MK1.EXE begin with Kano's letter or name him"},
     "sonya": {"name": "Sonya Blade", "entries": ["mk1:sonya", "mk1:sonya-rings", "mk1:sonya-kiss-fire", "mk1:sonya-severed-head", "mk1:tym-sonya", "mk1:sonya-fragments"], "sounds": ["0x090", "0x092", "0x071", "0x1b0", "0x1b1", "0x1b2", "0x1b3", "0x1b4", "0x1b5", "0x1b6", "0x1b7", "0x1b8", "0x1b9", "0x1ba", "0x1bb", "0x1bc", "0x1bd", "0x1be", "0x1d5"], "evidence": "Original picture and function names in MK1.EXE begin with Sonya Blade's letters or name the fighter"},
     "cage": {"name": "Johnny Cage", "entries": ["mk1:cage", "mk1:cage-bolt", "mk1:cage-shadow-kick", "mk1:cage-severed-head", "mk1:tym-cage", "mk1:cage-fragments"], "sounds": ["0x085", "0x084", "0x087", "0x089"], "evidence": "Original picture and function names in MK1.EXE begin with Johnny Cage's letters or name the fighter"},
     "liukang": {"name": "Liu Kang", "entries": ["mk1:liukang", "mk1:liu-kang-fireball", "mk1:liukang-severed-head", "mk1:tym-liu-kang", "mk1:liukang-fragments"], "sounds": ["0x096", "0x09b", "0x08f", "0x0e0", "0x0e2", "0x0e3", "0x0e4", "0x0e5", "0x0e6"], "evidence": "Original picture and function names in MK1.EXE begin with Liu Kang's letters or name the fighter"},
-    "raiden": {"name": "Raiden", "entries": ["mk1:raiden", "mk1:raiden-lightning", "mk1:raiden-teleport", "mk1:raiden-body-lightning", "mk1:raiden-severed-head", "mk1:tym-raiden", "mk1:raiden-fragments"], "sounds": ["0x095", "0x09a", "0x08c", "0x08e", "0x08d", "0x054", "0x0ef", "0x14b"], "evidence": "Original picture and function names in MK1.EXE begin with Raiden's letters or name the fighter"},
+    "raiden": {"name": "Raiden", "entries": ["mk1:raiden", "mk1:raiden-lightning", "mk1:raiden-body-lightning", "mk1:raiden-severed-head", "mk1:tym-raiden", "mk1:raiden-fragments"], "sounds": ["0x095", "0x09a", "0x08c", "0x08e", "0x08d", "0x054", "0x0ef", "0x14b"], "evidence": "Original picture and function names in MK1.EXE begin with Raiden's letters or name the fighter"},
     "scorpion": {"name": "Scorpion", "entries": ["mk1:scorpion", "mk1:scorpion-spear", "mk1:scorpion-fire", "mk1:burning-skeleton", "mk1:scorpion-severed-head", "mk1:tym-scorpion", "mk1:scorpion-fragments"], "sounds": ["0x097", "0x09d", "0x0aa", "0x070", "0x0af", "0x0cf", "0x0ee", "0x148", "0x14a"], "evidence": "Original picture and function names in MK1.EXE begin with Scorpion's letters or name the fighter; most ninja pictures are shared and only recoloured"},
     "subzero": {"name": "Sub-Zero", "entries": ["mk1:subzero", "mk1:sub-zero-ice", "mk1:subzero-severed-head", "mk1:subzero-fragments"], "sounds": ["0x098", "0x07c"], "evidence": "Original picture and function names in MK1.EXE begin with Sub-Zero's letters or name the fighter; most ninja pictures are shared and only recoloured"},
     "reptile": {"name": "Reptile", "entries": ["mk1:reptile", "mk1:reptile-severed-head", "mk1:reptile-fragments"], "evidence": "The shared ninja pictures in the green colour table of MK1.EXE"},
@@ -40,6 +40,7 @@
     "17": {"family": "Punches", "from": "standing", "to": "standing", "next": 21},
     "18": {"family": "Punches", "from": "standing", "to": "standing", "next": 21},
     "19": {"family": "Punches", "from": "standing", "to": "standing", "next": 0},
+    "58": {"family": "Punches", "from": "standing", "to": "standing", "next": 0},
     "20": {"family": "Punches", "from": "standing", "to": "standing", "next": 0},
     "21": {"family": "Punches", "from": "standing", "to": "standing", "next": 0},
     "22": {"family": "Punches", "from": "standing", "to": "standing", "next": 20},
@@ -81,12 +82,26 @@
     "77": {"family": "Thrown and held", "from": "held", "to": "held"},
     "78": {"family": "Thrown and held", "from": "held", "to": "floor"},
     "80": {"family": "Thrown and held", "from": "air", "to": "floor"},
-    "64": {"family": "Win and fatality", "from": "standing", "to": "standing"},
+    "64": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true},
     "79": {"family": "Win and fatality", "from": "standing", "to": "floor"}
   },
   "fragments": [2, 4, 59],
   "facings": {
     "kano": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "sonya": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "cage": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "liukang": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "raiden": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "scorpion": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "subzero": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "reptile": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "goro": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "shangtsung": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "sonya-rings": {"drawn": "right", "status": "proven", "basis": "the program gives it the same facing as the fighter who throws it (THROW_SNOT)"},
+    "cage-bolt": {"drawn": "right", "status": "proven", "basis": "the program gives it the same facing as the fighter who throws it (THROW_SNOT)"},
+    "liu-kang-fireball": {"drawn": "right", "status": "proven", "basis": "the program gives it the same facing as the fighter who throws it (THROW_SNOT)"},
+    "raiden-lightning": {"drawn": "right", "status": "proven", "basis": "the program gives it the same facing as the fighter who throws it (THROW_SNOT)"},
+    "sub-zero-ice": {"drawn": "right", "status": "proven", "basis": "the program gives it the same facing as the fighter who throws it (THROW_SNOT)"},
     "kano-knife": {"drawn": "right", "status": "proven", "basis": "the program gives the knife the same facing as Kano when it appears"}
   },
   "stages": {"ARENA_MOD": {"fighterStarts": [344, 498], "basis": "starting places and floor line read from the program"}},
@@ -120,6 +135,113 @@
         "61": [{"name": "Voice and whoosh", "tick": 6, "sound": "0x03b"}],
         "64": [{"name": "Victory voice", "tick": 18, "sound": "0x13c"}],
         "66": [{"name": "Reach into the chest", "tick": 24, "sound": "0x03f"}, {"name": "Heart comes out", "tick": 88, "sound": "0x144"}]
+      }
+    },
+    "SONYA": {
+      "moves": {
+        "30": {"family": "Block and throw", "from": "standing", "to": "floor", "next": 32, "turns": true},
+        "9": {"family": "Special moves", "from": "standing", "to": "handstand", "next": 24},
+        "24": {"family": "Special moves", "from": "handstand", "to": "standing", "next": 0},
+        "25": {"family": "Special moves", "from": "air", "to": "air", "next": 6},
+        "33": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "66": {"family": "Win and fatality", "from": "standing", "to": "standing", "next": 0}
+      }
+    },
+    "CAGE": {
+      "moves": {
+        "24": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0},
+        "33": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true}
+      }
+    },
+    "LIUKANG": {
+      "moves": {
+        "33": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "66": {"family": "Win and fatality", "from": "standing", "to": "standing", "next": 0}
+      }
+    },
+    "RAIDEN": {
+      "moves": {
+        "33": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "43": {"family": "Special moves", "from": "standing", "to": "air", "next": 9},
+        "9": {"family": "Special moves", "from": "air", "to": "standing", "next": 0},
+        "24": {"family": "Special moves", "from": "standing", "to": "gone", "next": 49},
+        "49": {"family": "Special moves", "from": "gone", "to": "standing", "next": 0, "turns": true},
+        "27": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true}
+      }
+    },
+    "SCORPION": {
+      "moves": {
+        "30": {"family": "Block and throw", "from": "standing", "to": "floor", "next": 0, "turns": true, "cuts": true},
+        "27": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "43": {"family": "Win and fatality", "from": "standing", "to": "standing", "next": 47, "stays": true},
+        "47": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true}
+      }
+    },
+    "SUBZERO": {
+      "stance": 9,
+      "fragments": [2, 4, 59, 82, 84],
+      "moves": {
+        "30": {"family": "Block and throw", "from": "standing", "to": "floor", "next": 0, "turns": true, "cuts": true},
+        "9": {"family": "Stand and move", "from": "standing", "to": "standing", "action": "idle", "first": true},
+        "81": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 9, "action": "walk"},
+        "83": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 9},
+        "33": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "67": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0},
+        "63": {"family": "Win and fatality", "from": "standing", "to": "standing", "next": 64, "stays": true},
+        "64": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true}
+      }
+    },
+    "REPTILE": {
+      "moves": {
+        "30": {"family": "Block and throw", "from": "standing", "to": "floor", "next": 0, "turns": true, "cuts": true}
+      }
+    },
+    "GORO": {
+      "ownMoves": true,
+      "fragments": [],
+      "moves": {
+        "0": {"family": "Stand and move", "from": "standing", "to": "standing", "action": "idle"},
+        "1": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "action": "walk"},
+        "5": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0},
+        "16": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "turns": true},
+        "11": {"family": "Punches", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "6": {"family": "Punches", "from": "standing", "to": "standing", "next": 0},
+        "4": {"family": "Block and throw", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "15": {"family": "Block and throw", "from": "standing", "to": "standing", "next": 0, "turns": true},
+        "17": {"family": "Block and throw", "from": "standing", "to": "standing", "next": 0},
+        "3": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "2": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0},
+        "7": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0},
+        "8": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0},
+        "9": {"family": "Getting hit", "from": "standing", "to": "floor", "next": 10},
+        "10": {"family": "Getting hit", "from": "floor", "to": "standing", "next": 0},
+        "12": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true},
+        "14": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true}
+      }
+    },
+    "SHANGTSUNG": {
+      "ownMoves": true,
+      "fragments": [],
+      "moves": {
+        "0": {"family": "Stand and move", "from": "standing", "to": "standing", "action": "idle"},
+        "1": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "action": "walk"},
+        "2": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0},
+        "16": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "turns": true},
+        "3": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "7": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "8": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "9": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "10": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "11": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "12": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "13": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "14": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "18": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "19": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0},
+        "20": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0},
+        "15": {"family": "Getting hit", "from": "standing", "to": "floor", "next": 17},
+        "17": {"family": "Getting hit", "from": "floor", "to": "floor"},
+        "6": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true}
       }
     }
   }
