@@ -11,10 +11,12 @@ const zlib = require('node:zlib');
  * - adjust-x / adjust-xy move the object. MULTI_ADJUST_XY negates x while the object is flipped.
  * - flip-multi toggles the flip.
  * - opcode 5 (noSleep) sets a frame and does not wait: it is visible only when nothing replaces it, i.e. as the last frame.
+ *
+ * `from` is where an earlier part of the same move left the object; `end` is where this one leaves it.
  */
-function replayStream(stream) {
+function replayStream(stream, from = { x: 0, y: 0, flipped: false }) {
   const steps = [], stepAtEvent = [], callbacks = [];
-  let x = 0, y = 0, flipped = false;
+  let { x, y, flipped } = from;
   const stateAt = [];
   stream.events.forEach((event, i) => {
     stepAtEvent[i] = steps.length;
@@ -39,7 +41,32 @@ function replayStream(stream) {
     const s = stateAt[at];
     loopIsClosed = s.x === x && s.y === y && s.flipped === flipped;
   }
-  return { steps, loops, loopStart, loopIsClosed, callbacks };
+  return { steps, loops, loopStart, loopIsClosed, callbacks, end: { x, y, flipped } };
+}
+
+/**
+ * One whole move from the parts of a slot. MFRAMEW plays up to an end mark and leaves the pointer behind it; the code then waits for
+ * something (a hit, a button, the landing) and plays on. `plan` gives what the code does: `waits` per part (ticks per frame), `holds`
+ * per part (extra ticks on its last frame) and `air` (ticks the first part lasts in the air, its last frame filling the rest).
+ */
+function joinParts(parts, plan, fallback) {
+  const steps = [], spans = [], callbacks = [], starts = [];
+  let state = { x: 0, y: 0, flipped: false }, last = null, wait = fallback;
+  parts.forEach((part, k) => {
+    starts.push(state);
+    const r = replayStream(part, state), first = steps.length, n = r.steps.length;
+    wait = plan.waits?.[k] ?? wait;
+    const extra = (plan.holds?.[k] ?? 0) + (k === 0 && plan.air ? Math.max(0, plan.air - wait * n) : 0);
+    r.steps.forEach((s, i) => steps.push({ ...s, ticks: i < n - 1 || !extra ? wait : s.held ? extra : wait + extra }));
+    callbacks.push(...r.callbacks.map(c => ({ ...c, beforeStep: c.beforeStep + first })));
+    spans.push({ first_frame: first, frames: n, ticks_per_frame: wait, extra_ticks_on_last_frame: extra });
+    state = r.end; last = r;
+  });
+  if (last.loops) return { steps, spans, callbacks, loops: true, loopStart: spans.at(-1).first_frame + last.loopStart, loopIsClosed: last.loopIsClosed };
+  // A last part that ends in the tail of an earlier part runs on into the part stored behind that tail: a flurry of punches.
+  const back = parts.findIndex((p, k) => k > 0 && p.start === parts.at(-1).next);
+  if (back < 0) return { steps, spans, callbacks, loops: false, loopStart: 0, loopIsClosed: true };
+  return { steps, spans, callbacks, loops: true, loopStart: spans[back].first_frame, loopIsClosed: ['x', 'y', 'flipped'].every(v => starts[back][v] === state[v]) };
 }
 
 /** Box of one descriptor relative to the object position. The descriptor's x,y is the object position inside the picture. */
@@ -129,4 +156,4 @@ function pickDwell(sites) {
 /** A sound-call word: low byte is the code, bit 31 picks the 0x100 bank. */
 const soundCode = word => (word & 0xff) | (word >>> 31 ? 0x100 : 0);
 
-module.exports = { replayStream, placePart, composeSteps, encodePng, dwellSites, pickDwell, soundCode };
+module.exports = { replayStream, joinParts, placePart, composeSteps, encodePng, dwellSites, pickDwell, soundCode };
