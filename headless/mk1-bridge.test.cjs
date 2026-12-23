@@ -25,10 +25,10 @@ test('parts are placed by the object position inside each picture', () => {
   const part = (x, y, v) => ({ width: 2, height: 1, x, y, indices: Uint8Array.of(v, v + 1), opaqueMask: Uint8Array.of(1, 1), colour: n => [n, 0, 0] });
   const steps = [{ target: 1, x: 0, y: 0, flipped: false }, { target: 1, x: 0, y: 0, flipped: true }];
   const c = composeSteps(steps, () => [part(2, 0, 1), part(0, -1, 3)]);
-  assert.deepEqual([c.width, c.height, c.anchor], [4, 2, [2, 0]]);
-  const reds = c.frames.map(f => Array.from({ length: 8 }, (_, i) => f[i * 4]));
-  assert.deepEqual(reds[0], [1, 2, 0, 0, 0, 0, 3, 4]);
-  assert.deepEqual(reds[1], [0, 0, 2, 1, 4, 3, 0, 0]);
+  assert.deepEqual([c.width, c.height, c.anchor], [5, 2, [2, 0]]);
+  const reds = c.frames.map(f => Array.from({ length: 10 }, (_, i) => f[i * 4]));
+  assert.deepEqual(reds[0], [1, 2, 0, 0, 0, 0, 0, 3, 4, 0]);
+  assert.deepEqual(reds[1], [0, 0, 0, 2, 1, 0, 4, 3, 0, 0]);      // mirrored around the object pixel, which stays in its column
 });
 test('PNG output holds the exact pixels', () => {
   const rgba = Buffer.from([1, 2, 3, 255, 0, 0, 0, 0]), png = encodePng(2, 1, rgba), at = png.indexOf('IDAT');

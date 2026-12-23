@@ -107,7 +107,11 @@ function piecesOf(game, setup) {
         const still = (name, own) => ({ name, items: own, frames: [own], steps: [[0, 1]] });
         return [still('shang-tsung', items.filter(i => i.list === 6 && i.palette.name === 'DRAGP')), row(4, 'monks-back-row'), row(3, 'monks-front-row'), ...[...guards.values()].map((own, n) => still(`guard-${n + 1}`, own))];
       };
-      return { ticks: 48, step: 8, loops: true, living: { ticks: { whole: IDLE + 288 }, speeds: [], actors, about: CLAPS('The monks clap'), people: [['shang-tsung', 'shang-tsung-courtyard', 'Shang Tsung in the Courtyard'], ['guard-1', 'courtyard-guard', 'Courtyard guard']] }, replaces: monks.replaces, draw: (t, stage, camera, blocks) => monks.draw(t, blocks) };
+      return { ticks: 48, step: 8, loops: true, living: { ticks: { whole: IDLE + 288 }, speeds: [], actors, about: CLAPS('The monks clap'), people: [
+        { layer: 'shang-tsung', id: 'shang-tsung-courtyard', object: 'Shang Tsung in the Courtyard' }, { layer: 'guard-1', id: 'courtyard-guard', object: 'Courtyard guard', also: ['guard-2', 'guard-3', 'guard-4'] },
+        ...['back', 'front'].map(r => ({ layer: `monks-${r}-row`, id: `courtyard-monks-${r}-row`, object: `Courtyard monks, ${r} row`, sequences: [
+          { title: 'Sway', pictures: [0, 6], ticks: 8, note: 'Six pictures from the table at 0xf0a.' },
+          { title: 'Clap when a fighter wins', pictures: [6, 12], ticks: 8, note: 'Six pictures from the table at 0xf22. The program swaps the tables once a fighter has won the round, until the stage goes away.' }] }))] }, replaces: monks.replaces, draw: (t, stage, camera, blocks) => monks.draw(t, blocks) };
     }
     case 0x695: return { ticks: 1, step: 1, loops: false, draw: () => [] };       // nothing moves
     default: throw new Error(`unknown stage set-up routine ${game.codeNear(setup)}`);

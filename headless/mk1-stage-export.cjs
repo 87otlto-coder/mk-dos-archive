@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { encodePng } = require('./mk1-bridge.cjs');
 const { VIEW, cameraOf, livingScene, readStage, piecesOf, sceneAt, paint, boxOf } = require('./mk1-stages.cjs');
 const LIB = require('./mk1-bridge-library.json');
+const FACTS = require('./mk1-classification.json');
 
 const EDGE = 'It ends where the lowest screen of the game ends; the separate layers show what lies below that.';
 const RIDE = { step: 2, pixels: 4 };            // our choice: 2 pixels a tick, about the speed of a walking fighter
@@ -57,13 +58,42 @@ function writeStage({ game, module, writeBundle, classify }) {
     const flying = pieces.living.flyers ? ' In the game one silhouette, picked at random, flies past twice; here all eight take a turn.' : '';
     write(part, text, [items], box, 60, undefined, { timing: 'estimated' }, `${note} Every moving piece is a separate layer with the speed and waits read from the program.${flying}${speed}${pieces.living.about ?? ''}`,
       { ...extra, split: { title: title(`${text} (timing estimated)`), kind: 'loop' }, composed_scene: 'scene/scene.json', loop_ticks: ticks }, { first: made.first, ...composedScene(made, ticks, box) });
-    // People who are part of the scenery and have no other pictures also get an asset of their own.
-    for (const [layer, id, object] of pieces.living.people ?? []) {
-      const { rgba, box: own } = made.layers.find(l => l.name === layer).frames[0], from = `mk1:${id}`;
-      writeBundle({ kind: 'sprites', object, entry: from, folder: `${id}.000`, title: 'Still', width: own.width, height: own.height, ticks: 60, anchor: [0, 0], images: [rgba], palettes: ['DRAGP'], status: { pixels: 'proven', colours: 'proven', placement: 'proven', name: 'estimated' },
-        source: { part: 'sprites', module }, note: `Cut out of ${module} in MK1.EXE, where it is part of the scenery. The game has one picture for it and no animation was found.`, extra: {} });
-      classify(from, 'npc', `scenery of ${module} in MK1.EXE`);
+    if (pieces.living.people && part === 'whole') writePeople(items, made.layers, box);
+  };
+  /** The people of a stage as assets of their own, the scenery in layers, and the stage without its people. All share the places of the full-width picture. */
+  const writePeople = (items, layers, box) => {
+    const from = `${module} in MK1.EXE`, home = entry, proven = { pixels: 'proven', colours: 'proven', placement: 'proven', name: 'estimated' };
+    const actors = pieces.living.actors(items, Object.assign(i => i, { stage })), rank = new Map([...new Set(items.map(i => actors.find(a => a.items.includes(i))?.name ?? `list-${i.list}`))].map((n, i) => [n, i]));
+    const place = (own, name) => ({ stage: home, position: [own.left - box.left + Math.round(own.width / 2), own.top - box.top + own.height], order: rank.get(name), of: rank.size, status: 'proven', basis: `read from ${from}: the place in the full-width picture as it is lined up when a fight starts, given for the middle of the bottom edge` });
+    const clip = b => { const left = Math.max(b.left, box.left), top = Math.max(b.top, box.top); return { left, top, width: Math.min(b.left + b.width, box.left + box.width) - left, height: Math.min(b.top + b.height, box.top + box.height) - top }; };
+    const seen = new Map(), known = FACTS.stages[module];
+    const fighters = known ? { fighter_places: known.fighterStarts.map((x, i) => ({ who: `Player ${i + 1}`, position: [x - stage.start - box.left, stage.floor - stage.y - box.top], facing: i ? 'left' : 'right', status: 'proven', basis: known.basis })) } : {};
+    for (const { layer, id, object: called, sequences = [{ title: 'Still' }], also } of pieces.living.people) {
+      const { frames } = layers.find(l => l.name === layer), own = boxOf(frames.map(f => ({ x: f.box.left, y: f.box.top, picture: f.box }))), person = `mk1:${id}`, homes = [layer, ...(also ?? [])].map(n => { const l = layers.find(x => x.name === n); const b = l.frames[0].box, flip = !!actors.find(a => a.name === n).items[0].flipX;
+        return { ...place({ ...b, height: own.height }, n), ...(also ? { which: n, mirrored: flip } : {}) }; });          // lined up at the top: scenery hides the lowest part of some
+      if (!also) homes[0] = { ...place(own, layer) };
+      sequences.forEach(({ title: text, pictures = [0, 1], ticks = 60, note = '' }, n) => {
+        const images = frames.slice(...pictures).map(f => { const out = Buffer.alloc(own.width * own.height * 4); for (let y = 0; y < f.box.height; y++) f.rgba.copy(out, ((y + f.box.top - own.top) * own.width + f.box.left - own.left) * 4, y * f.box.width * 4, (y + 1) * f.box.width * 4); return out; });
+        writeBundle({ kind: 'sprites', object: called, entry: person, folder: `${id}.${String(n).padStart(3, '0')}`, title: text, width: own.width, height: own.height, ticks, anchor: [Math.round(own.width / 2), own.height], images, palettes: ['DRAGP'],
+          loop: images.length > 1 ? { enabled: true, verified: true, start: 0 } : undefined, status: { ...proven, ...(images.length > 1 ? { order: 'proven', timing: 'estimated' } : {}) }, source: { part: 'sprites', module },
+          note: `Taken from ${from}, where it is part of the scenery. ${note || 'The game has one picture for it and no animation was found.'}`,
+          extra: { homes, anchor_meaning: 'the middle of the bottom edge, chosen by us so that it can stand on a floor', position: { placement_offset: [0, 0], status: { origin: 'estimated' } }, ...(images.length > 1 ? { timing: { status: 'estimated', basis: 'wait read from the game code; not compared with a running game', ticks_per_frame: ticks } } : {}) } });
+      });
+      classify(person, 'npc', `scenery of ${from}`);
+      seen.set(layer, person);
     }
+    const people = new Set(actors.flatMap(a => a.items)), scenery = items.filter(i => !people.has(i)), lists = [...new Set(scenery.map(i => i.list))];
+    lists.forEach((list, n) => {
+      const drawn = scenery.filter(i => i.list === list), own = clip(boxOf(drawn)), names = stage.layers.filter(l => l.list === list).map(l => l.name);
+      if (own.width < 1 || own.height < 1) return;
+      writeBundle({ kind: 'sprites', object: `${name} scenery`, entry: `mk1:${name.toLowerCase()}-scenery`, folder: `${name.toLowerCase()}-scenery.${String(list).padStart(3, '0')}`, title: `Layer ${n + 1} of ${lists.length} from the back${list === 0 ? ', in front of the fighters' : ''}`, width: own.width, height: own.height, ticks: 60, anchor: [Math.round(own.width / 2), own.height], images: [paint(drawn, own)], palettes: palettes(drawn),
+        status: proven, source: { part: 'sprites', module, layers: names }, note: `Scenery of ${from} (${names.join(', ')}) without the people, at full width and see-through where nothing is drawn.`, extra: { homes: [place(own, `list-${list}`)], scroll_speed: stage.speed[list], anchor_meaning: 'the middle of the bottom edge, chosen by us' } });
+    });
+    classify(`mk1:${name.toLowerCase()}-scenery`, 'platform', from);
+    writeBundle({ kind: 'stages', object: `${name}, empty`, entry: `${entry}-empty`, folder: `stage.${slug(under)}-empty.00`, title: 'Whole stage without its people', width: box.width, height: box.height, ticks: 60, anchor: [0, 0], images: [paint(scenery, { ...box, sky: stage.sky })], palettes: palettes(scenery),
+      status: { ...proven, arrangement: 'authored' }, source: { part: 'stages', module, layers: stage.layers }, note: `Built from ${from} like the full stage, with ${[...seen.values()].length} kinds of people left out. The game never shows it empty: leaving them out is our choice, and every remaining piece stands where the game has it. The people are separate assets with their places.`,
+      extra: { sky: stage.sky, floor: stage.floor, screen_at: [-box.left, -box.top], floor_in_picture: stage.floor - stage.y - box.top, ...fighters, people: [...seen.values()] } });
+    classify(`${entry}-empty`, 'level', from);
   };
   const read = { timing: { status: 'estimated', basis: 'waits read from the game code; not compared with a running game' } };
   const view = range(0, pieces.ticks, pieces.step).map(t => sceneAt(game, stage, pieces, t, stage.start));

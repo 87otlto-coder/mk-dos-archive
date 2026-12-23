@@ -62,16 +62,16 @@ function joinParts(parts, plan, fallback) {
     spans.push({ first_frame: first, frames: n, ticks_per_frame: wait, extra_ticks_on_last_frame: extra });
     state = r.end; last = r;
   });
-  if (last.loops) return { steps, spans, callbacks, loops: true, loopStart: spans.at(-1).first_frame + last.loopStart, loopIsClosed: last.loopIsClosed };
+  if (last.loops) return { steps, spans, callbacks, loops: true, loopStart: spans.at(-1).first_frame + last.loopStart, loopIsClosed: last.loopIsClosed, end: state };
   // A last part that ends in the tail of an earlier part runs on into the part stored behind that tail: a flurry of punches.
   const back = parts.findIndex((p, k) => k > 0 && p.start === parts.at(-1).next);
-  if (back < 0) return { steps, spans, callbacks, loops: false, loopStart: 0, loopIsClosed: true };
-  return { steps, spans, callbacks, loops: true, loopStart: spans[back].first_frame, loopIsClosed: ['x', 'y', 'flipped'].every(v => starts[back][v] === state[v]) };
+  if (back < 0) return { steps, spans, callbacks, loops: false, loopStart: 0, loopIsClosed: true, end: state };
+  return { steps, spans, callbacks, loops: true, loopStart: spans[back].first_frame, loopIsClosed: ['x', 'y', 'flipped'].every(v => starts[back][v] === state[v]), end: state };
 }
 
 /** Box of one descriptor relative to the object position. The descriptor's x,y is the object position inside the picture. */
 function placePart(part, step) {
-  const left = step.flipped ? step.x + part.x - part.width : step.x - part.x;
+  const left = step.x - (step.flipped ? part.width - 1 - part.x : part.x);          // GANIOF: a mirrored picture keeps its object pixel in place
   return { left, top: step.y - part.y, right: left + part.width, bottom: step.y - part.y + part.height };
 }
 

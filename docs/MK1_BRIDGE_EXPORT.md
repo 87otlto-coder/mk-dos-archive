@@ -10,6 +10,7 @@ npm run export:mk1 -- --game "F:\Dev\MKEXT\FIXTURES\mk1\mk1" --out "F:\Dev\ROMMA
 
 `--fighter KANO` writes only that fighter's own sequences. The game folder is only read. The output holds game art: the
 command refuses a folder inside a Git checkout, and replaces an older export of its own only with `--replace`.
+`--grouped` writes only the assets that already have a group (the Kano and Courtyard pilot).
 `COVERAGE.md` in the output says what the export covers and what is missing.
 
 | File | What it does |
@@ -19,7 +20,29 @@ command refuses a folder inside a Git checkout, and replaces an older export of 
 | `headless/mk1-stages.cjs` | builds a fighting stage as the game draws it, for any time and camera position |
 | `headless/mk1-stage-export.cjs` | writes the stages, camera rides and moving pieces |
 | `headless/mk1-bridge-library.json` | our choices (colour rules, object groups, English names) and the waits read from the program |
+| `headless/mk1-classification.json` | what belongs together, what a move is for and what follows it, facings, floor line and timed events |
+| `headless/mk1-facts.cjs` | puts those readings and the measured facts beside each sequence |
 | `headless/mk1-bridge-export.cjs` | writes the bundles and the coverage report |
+
+## Groups, moves and places (pilot: Kano and the Courtyard)
+
+Only Kano and the Courtyard have these facts so far. Each fact has its own label, so a proven position is not mixed up with an
+estimated purpose.
+
+- **Groups.** `classification.json` gives each entry a `group`. A group says what belongs together; `category` still says what it is.
+  `asset_ids: "stable"` promises that an entry keeps its name, so the bridge can derive a lasting number from it.
+- **`extra.move`:** family, start and end state, playback (`loop`, `once`, `hold`), the bundle that usually follows, and length.
+  Families are labels from `mk1-classification.json`, not a fixed list. States and follow-ups are our reading (estimated).
+- **Animation fragments** (`mk1:kano-fragments`): every partial sequence, and every sequence whose purpose is unknown.
+- **`extra.events`:** when parts start, the knife appears, or a sound plays. That they happen is read from the program. The
+  time follows from the waits and was not compared with a running game (`time_status: estimated`).
+- **`extra.facing`:** the side the pictures were drawn facing. There is one set of pictures; the other side is their mirror image.
+- **`extra.position`:** kept apart from facing and travel. The frame `anchor` is the game's object position. `placement_offset` goes
+  from there to the floor line (Kano: 112 rows, in every sequence). `ground_contact` is the lowest visible row of each frame.
+  `moves_object_by` is what the animation itself adds to the position. Walking speed is in `extra.move.travel`.
+- **Stage people** have `extra.homes`: where they stand in the full-width picture, and their place in the drawing order.
+  The empty Courtyard is our arrangement (`arrangement: authored`); every piece left in it stands where the game has it.
+- **Walking backwards** is its own sequence (slot 3): same facing, 1.6 pixels a tick against 2.0 forwards.
 
 ## What is proven
 
