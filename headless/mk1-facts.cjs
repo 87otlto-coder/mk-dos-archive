@@ -23,7 +23,7 @@ const playOf = (rule, steps, loops) => (loops ? 'loop' : steps.length === 1 || (
 function moveFacts({ fighter, slots, steps, ticks, replay, folderOf = () => null }, facts = FACTS) {
   const own = facts.fighters[fighter];
   if (!own) return null;
-  const rules = { ...facts.moves, ...own.moves }, slot = slots.find(s => rules[s]) ?? slots[0], rule = rules[slot], fragment = !rule || slots.every(s => facts.fragments.includes(s));
+  const rules = own.ownMoves ? own.moves : { ...facts.moves, ...own.moves }, partial = own.fragments ?? facts.fragments, slot = slots.find(s => rules[s]) ?? slots[0], rule = rules[slot], fragment = !rule || slots.every(s => partial.includes(s));
   const clock = clockOf(steps, ticks), events = [], loops = !!replay?.loops;
   (replay?.spans ?? []).forEach((span, i) => { if (i) events.push({ name: `Part ${i + 1} starts`, step: span.first_frame, tick: clock[span.first_frame], status: 'proven', time_status: 'estimated', basis: 'the parts of the slot in the game data' }); });
   for (const s of slots) for (const e of own.events?.[s] ?? []) {
@@ -53,7 +53,8 @@ const groundRule = (fighter, facts = FACTS) => facts.fighters[fighter]?.ground ?
 const drawnFacing = (object, facts = FACTS) => facts.facings[object] ?? null;
 
 function groupOf(entry, soundCode = null, facts = FACTS) {
-  const found = Object.entries(facts.groups).filter(([, g]) => g.entries.includes(entry) || (soundCode !== null && (g.sounds ?? []).some(c => Number(c) === soundCode)));
+  let found = Object.entries(facts.groups).filter(([, g]) => g.entries.includes(entry) || (soundCode !== null && (g.sounds ?? []).some(c => Number(c) === soundCode)));
+  if (!found.length && entry.startsWith('mk1:sound:')) found = Object.entries(facts.groups).filter(([, g]) => g.restOfSounds);
   if (found.length > 1) throw new Error(`${entry} is in more than one group`);
   if (!found.length) return null;
   const [id, g] = found[0];
@@ -62,6 +63,6 @@ function groupOf(entry, soundCode = null, facts = FACTS) {
 /** Place in asset lists: the order of the groups and of what they hold, with all animation fragments at the very end. */
 function orderOf(entry, soundCode = null, facts = FACTS) {
   const all = Object.values(facts.groups).flatMap(g => [...g.entries, ...(g.sounds ?? []).map(Number)]), at = all.findIndex(x => x === entry || (soundCode !== null && x === soundCode));
-  return at < 0 ? null : entry.endsWith('-fragments') ? all.length + at : at;
+  return at < 0 ? (entry.startsWith('mk1:sound:') && Object.values(facts.groups).some(g => g.restOfSounds) ? all.length : null) : entry.endsWith('-fragments') ? all.length + 1 + at : at;
 }
 module.exports = { orderOf, clockOf, moveFacts, groundOf, groundRule, drawnFacing, groupOf, FACTS };
