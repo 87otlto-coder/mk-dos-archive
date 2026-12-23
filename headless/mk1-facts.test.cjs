@@ -29,6 +29,15 @@ test('partial and unknown sequences are kept as fragments, and unclassified figh
   assert.equal(moveFacts({ fighter: 'BOB', slots: [1], ticks: 4, steps: steps(1) }, facts), null);
   assert.throws(() => moveFacts({ fighter: 'ANN', slots: [1], ticks: 3, steps: steps(1), replay: { spans: [{ first_frame: 0 }] } }, facts), /no part 2/);
 });
+test('a fighter can have an own voice, an own rest slot and an own slot list', () => {
+  const shared = { ...facts, events: { 1: [{ name: 'Voice', tick: 0, sound: '0x01' }] } }, fighters = own => ({ ...shared, fighters: { ANN: { moves: {}, ...own } } });
+  const run = own => moveFacts({ fighter: 'ANN', slots: [1], ticks: 3, steps: steps(2), folderOf: s => `ann.${s}` }, fighters(own));
+  assert.equal(run({}).events[0].sound_code, 1);
+  assert.equal(run({ voices: { '0x01': '0x02' } }).events[0].sound_code, 2);
+  assert.deepEqual([run({}).move.next, run({ stance: 9 }).move.next], ['ann.0', 'ann.9']);
+  assert.deepEqual([run({ ownMoves: true }).fragment, run({ ownMoves: true }).events.length], [true, 0]);
+  assert.equal(groupOf('mk1:sound:any', 99999).name, 'Sounds');
+});
 test('ground contact is the lowest visible row from the object position', () => {
   const frame = row => { const b = Buffer.alloc(2 * 4 * 4); if (row !== null) b[(row * 2 + 1) * 4 + 3] = 255; return b; };
   assert.deepEqual(groundOf({ width: 2, height: 4, anchor: [0, 1], frames: [frame(3), frame(0), frame(null)] }), [3, 0, null]);

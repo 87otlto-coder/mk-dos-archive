@@ -26,7 +26,8 @@ function moveFacts({ fighter, slots, steps, ticks, replay, folderOf = () => null
   const rules = own.ownMoves ? own.moves : { ...facts.moves, ...own.moves }, partial = own.fragments ?? facts.fragments, slot = slots.find(s => rules[s]) ?? slots[0], rule = rules[slot], fragment = !rule || slots.every(s => partial.includes(s));
   const clock = clockOf(steps, ticks), events = [], loops = !!replay?.loops;
   (replay?.spans ?? []).forEach((span, i) => { if (i) events.push({ name: `Part ${i + 1} starts`, step: span.first_frame, tick: clock[span.first_frame], status: 'proven', time_status: 'estimated', basis: 'the parts of the slot in the game data' }); });
-  for (const s of slots) for (const e of own.events?.[s] ?? []) {
+  const voiced = s => (own.ownMoves ? [] : facts.events?.[s] ?? []).map(e => ({ ...e, sound: own.voices?.[e.sound] ?? e.sound }));
+  for (const s of slots) for (const e of own.events?.[s] ?? voiced(s)) {
     const span = e.part ? replay?.spans?.[e.part - 1] : null;
     if (e.part && !span) throw new Error(`${fighter} slot ${s} has no part ${e.part} for "${e.name}"`);
     const tick = span ? clock[span.first_frame] : e.tick, step = span ? span.first_frame : clock.findLastIndex(t => t <= tick);
@@ -36,7 +37,7 @@ function moveFacts({ fighter, slots, steps, ticks, replay, folderOf = () => null
   for (const c of replay?.callbacks ?? []) events.push({ name: `Game calls ${c.symbol ?? 'an unnamed routine'}`, step: c.beforeStep, tick: clock[c.beforeStep], status: 'proven', time_status: 'estimated', basis: 'callback in the animation stream' });
   const next = rule?.next === undefined ? null : folderOf(rule.next === 0 ? own.stance ?? 0 : rule.next);
   return { fragment, move: { family: fragment ? facts.fragmentsName : rule.family, order: fragment ? facts.families.length : facts.families.indexOf(rule.family), slot,
-    ...(rule ? { starts: rule.from, ends: rule.to } : {}), playback: playOf(rule, steps, loops), ...(next ? { next } : {}), ...(rule?.turns ? { turns: true } : {}), ...(rule?.first ? { first: true } : {}), ...(rule?.action ? { action: rule.action } : {}), ...(rule?.travel ? { travel: { ...rule.travel, status: 'estimated', basis: 'speed read from the walk routine; not part of the pictures' } } : {}), length_ticks: clock.at(-1),
+    ...(rule ? { starts: rule.from, ends: rule.to } : {}), playback: playOf(rule, steps, loops), ...(next ? { next } : {}), ...(rule?.turns ? { turns: true } : {}), ...(rule?.first ? { first: true } : {}), ...(rule?.action ? { action: rule.action } : {}), ...(rule?.travel ? { travel: { ...rule.travel, status: 'estimated', basis: 'speed read from the routine that plays this move; not part of the pictures' } } : {}), length_ticks: clock.at(-1),
     status: { family: 'estimated', states: rule ? 'estimated' : 'unknown', playback: loops ? 'proven' : 'estimated', next: next ? 'estimated' : 'unknown', purpose: rule ? 'estimated' : 'unknown' },
     basis: 'our reading of the original names and pictures; not a rule of the game' }, events: events.sort((a, b) => a.tick - b.tick) };
 }
