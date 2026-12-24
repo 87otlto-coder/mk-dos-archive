@@ -88,3 +88,63 @@ test('a movie repeats earlier bytes and changes only its window', () => {
   assert.equal(m.frames.length, 1);
   assert.deepEqual([...m.closing], [1, 4, 3, 1, 1, 1]);
 });
+
+// ---- animations, stages, sounds and the page, all on made-up data ----------------------------------------------------------------------
+{
+  const { slotsOf, partsOf, playParts, drawSteps } = require('./mk3-animations.cjs');
+  const { drawLayout, layout, stepsOf } = require('./mk3-stages.cjs'), { splitWaves, samplesOf, oggSeconds } = require('./mk3-sounds.cjs'), { groupFor } = require('./mk3-bridge-export.cjs');
+  const n = value => ({ kind: 'number', value }), p = entry => ({ kind: 'pointer', value: entry * 4 }), f = value => ({ kind: 'frame', value }), move = (x, y) => n(((y << 16) | (x & 0xffff)) >> 0);
+
+  test('an animation table gives its starts, pieces, loop and places', () => {
+    const table = [p(4), n(0), p(10), n(0), f(1), f(2), n(1), p(4), n(0), n(0), f(3), n(4), move(10, -100), f(4), n(2), n(3), n(10), f(5), n(0), f(6), n(0)];
+    assert.deepEqual(slotsOf(table).slice(0, 3), [4, null, 10]);
+    const walk = partsOf(table, 4, 10).parts, one = playParts(table, walk, { waits: [6] });
+    assert.deepEqual(one.steps.map(s => [s.main, s.ticks]), [[1, 6], [2, 6]]);
+    assert.deepEqual(one.loop, { start: 0 });
+    const jump = partsOf(table, 10, table.length).parts, two = playParts(table, jump, { waits: [3, 2] });
+    assert.equal(jump.length, 2);
+    assert.deepEqual(two.steps.map(s => [s.main, s.x, s.y, s.flipped, s.ticks]), [[3, 0, 0, false, 3], [4, 8, -78, false, 3], [5, 0, -78, true, 3], [6, 0, -78, true, 2]]);
+    assert.equal(two.loop, null);
+  });
+
+  test('a jump for one fighter is only followed for that fighter', () => {
+    const table = [p(1), f(1), n(8), n(14), p(6), f(2), f(3), n(0)];
+    assert.deepEqual(partsOf(table, 1, 8, 14).parts[0].ops.map(o => o.frame), [1, 3]);
+    assert.deepEqual(partsOf(table, 1, 8, 7).parts[0].ops.map(o => o.frame), [1, 2, 3]);
+  });
+
+  test('pictures are placed by the object position, also when mirrored', () => {
+    const dot = { width: 2, height: 1, x: 1, y: -3, rgba: Buffer.from([9, 0, 0, 255, 0, 9, 0, 255]) }, step = { main: 0, second: null, x: 0, y: 0, flipped: false, upsideDown: false };
+    const c = drawSteps([step, { ...step, flipped: true }], () => dot);
+    assert.deepEqual([c.width, c.height, c.anchor], [6, 4, [3, 3]]);
+    assert.equal(c.images[0][4 * 4], 9);
+    assert.equal(c.images[1][0 * 4 + 1], 9);
+  });
+
+  test('a stage is drawn from the back to the front with its scroll speeds', () => {
+    const picture = (width, height, v) => ({ width, height, indices: Buffer.alloc(width * height, v) }), records = [picture(400, 4, 1), picture(20, 2, 2), picture(320, 10, 3)], palette = Buffer.from([0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0]);
+    const stage = { floor: 0, at: [-10, 6], layers: [[1, 200, 30, 0], [2, 0, 0, 0]] }, items = layout(stage, i => records[i], 10);
+    assert.deepEqual(items.map(i => i.number), [2, 1, 0]);
+    assert.equal(items[1].x, 25);
+    const out = drawLayout(items, i => records[i], palette, { width: 320, height: 10 }), at = (x, y) => out[(y * 320 + x) * 4];
+    assert.deepEqual([at(0, 0), at(25, 4), at(24, 4), at(100, 7)], [3, 2, 3, 1]);
+    assert.deepEqual(stepsOf({ frames: [5, 6], ticks: 3, rest: 2 }), [[0, 3], [1, 3], [0, 6]]);
+  });
+
+  test('samples are matched to their numbers and lengths are read', () => {
+    const wave = size => { const b = Buffer.alloc(44 + size); b.write('RIFF', 0); b.writeUInt32LE(36 + size, 4); b.writeUInt32LE(11025, 24); b.writeUInt32LE(11025, 28); b.writeUInt32LE(size, 40); return b; }, data = Buffer.concat([wave(11025), wave(10)]);
+    assert.deepEqual(splitWaves(data).map(w => [w.at, w.rate, w.wave.length]), [[0, 11025, 11069], [11069, 11025, 54]]);
+    const chunks = [{ tag: 'SSMP', name: 'XSmp', size: 4, data: Buffer.from([7, 0, 9, 0]) }, { tag: 'SPEC', name: 'Xpec', size: data.length, data }];
+    assert.deepEqual([...samplesOf(chunks).keys()], [7, 9]);
+    assert.throws(() => samplesOf([{ ...chunks[0], size: 6 }, chunks[1]]), /2 samples for 3 numbers/);
+    const ogg = Buffer.alloc(80); ogg.write('OggS', 0); ogg.write('\x01vorbis', 28, 'latin1'); ogg.writeUInt32LE(100, 40); ogg.write('OggS', 60); ogg.writeBigInt64LE(250n, 66);
+    assert.equal(oggSeconds(ogg), 2.5);
+  });
+
+  test('assets are put into groups', () => {
+    assert.equal(groupFor('mk3:kano-p2').group.id, 'mk3-kano');
+    assert.equal(groupFor('mk3:stage:bank').group.name, 'Stages');
+    assert.equal(groupFor('mk3:music:5', 'music').group.name, 'Music');
+    assert.equal(groupFor('mk3:words').order, 400);
+  });
+}

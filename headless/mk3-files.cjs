@@ -27,7 +27,7 @@ function readContainer(file) {
   return { chunks, directory: last };
 }
 
-/** Bits per colour of the 21 picture types (0x407f8 and 0x52fxx in the program). */
+/** Bits per colour of the 21 picture types (first colours: 0x407f8 in the program). */
 const DEPTH = [5, 4, 4, 3, 3, 7, 7, 3, 2, 2, 2, 3, 4, 4, 6, 3, 7, 2, 6, 4, 6];
 
 /** Unpacks one picture: runs of (skip, count, colours) per row, each row closed by a run of 0 colours. */
