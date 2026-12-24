@@ -3,19 +3,20 @@
 const { joinParts, playUntil, composeSteps } = require('./mk1-bridge.cjs');
 const { moveFacts, groundOf } = require('./mk1-facts.cjs');
 const { parseStream, hex } = require('./mk2-game.cjs');
+const { playScene } = require('./mk2-scenes.cjs');
 const { SLOTS, FLURRIES, slotsOf, partsOf, partsAfterLoop } = require('./mk2-fighters.cjs');
 
 const DEFAULT_WAIT = 4, COMMON = 0x36cc4, OWN_COLOURS = '0x129d2', TORN_COLOURS = '0x22a3c', TORN = 0x52014;
 const uniq = list => [...new Set(list)];
-const same = { 14: 10, 15: 10, 16: 4 };                  // the throw routine at 0x40b63 treats Smoke and Noob Saibot as Scorpion, and Jade as Kitana
+const PLAYABLE = 12;                                      // the colour tables for the victims of fatalities have a row for each of these and for nobody else
 const BASIS = {
   attached: 'the colour table that the game data attaches to the picture that starts this sequence', fighter: "the fighter's colour table in the program (0x6c1b8)",
   table: 'a table in the program with one colour table per fighter', file: 'the colour table that the game data attaches to other pictures of the same file', code: 'the colour table that the program sets for these pictures', guess: 'chosen by looking at the result',
 };
 const PROVEN = ['attached', 'fighter', 'table', 'code'];
 
-/** A number, or 'address:stride' for a table in the program with one 16-bit number per fighter. */
-const numberOf = (game, v, fighter) => (typeof v !== 'string' ? v : game.u16(Number(v.split(':')[0]) + Number(v.split(':')[1]) * fighter));
+/** A number, a list with one number per picture, null when the program was not understood there, or 'address:stride' for a table in the program with one 16-bit number per fighter. */
+const numberOf = (game, v, fighter) => (Array.isArray(v) ? v.map(x => numberOf(game, x, fighter)) : typeof v !== 'string' ? v : game.u16(Number(v.split(':')[0]) + Number(v.split(':')[1]) * fighter));
 
 /** Sound commands inside a stream become callbacks, so that they are kept as events. */
 const withSounds = part => ({ ...part, events: part.events.map(e => (e.kind === 'sound' ? { ...e, kind: 'callback', exactCodeSymbol: `sound ${hex(e.code)}` } : e)) });
@@ -23,7 +24,7 @@ const withSounds = part => ({ ...part, events: part.events.map(e => (e.kind === 
 function spriteExport({ game, lib, writeBundle, classify, shown, soundOf = () => null }) {
   const calls = { ...lib.calls }, colour = (at, basis) => ({ at, basis });
   const fighterColours = f => colour(game.u32(game.AT.coloursOne + 4 * f), 'fighter');
-  const tornColours = f => colour(game.u32(TORN + 8 * (same[f] ?? f)), same[f] === undefined ? 'table' : 'guess');
+  const tornColours = f => { if (f >= PLAYABLE) throw new Error(`the program has no torn colours for fighter ${f}`); return colour(game.u32(TORN + 8 * f), 'table'); };
   const named = (name, f) => (name === 'torn' ? tornColours(f) : name === 'common' ? colour(COMMON, 'guess') : null);
   const facts = { ...lib, fragments: [], fragmentsName: 'Animation fragments', fighters: Object.fromEntries(lib.fighters.map(f => [f.key, f])), calls };
 
@@ -36,7 +37,7 @@ function spriteExport({ game, lib, writeBundle, classify, shown, soundOf = () =>
       if (own && replay.callbacks.some(c => c.beforeStep === i && c.symbol === OWN_COLOURS)) now = colour(own, 'attached');
       if (f !== undefined && replay.callbacks.some(c => c.beforeStep === i && c.symbol === TORN_COLOURS)) now = tornColours(f);
       if (replay.callbacks.some(c => c.beforeStep === i && c.symbol === '0x129c8')) now = colour(0x3de88, 'code');
-      if (i === plan.tornFrom) now = colour(game.u32(Number(plan.tornTable) + 4 * (same[f] ?? f)), 'guess');
+      if (i === plan.tornFrom) now = colour(game.u32(Number(plan.tornTable) + 4 * f), 'table');
       return { ...s, parts, colours: s.colours ?? now };
     });
   };
@@ -45,10 +46,11 @@ function spriteExport({ game, lib, writeBundle, classify, shown, soundOf = () =>
     const r = joinParts(parts.map(withSounds), { waits, holds, air: plan.air }, DEFAULT_WAIT);
     return plan.until ? playUntil(r, { each: waits[0], until: plan.until }) : r;
   };
-  const timingOf = (plan, n) => (plan.reuses && plan.waits ? `these pictures reuse the last wait read from the program (${plan.code})` : !plan.waits ? `no fixed wait found; ${DEFAULT_WAIT} ticks is a guess` : plan.waits.length >= n ? `waits read from the program (${plan.code}); not compared with a running game` : `the first ${plan.waits.length > 1 ? `${plan.waits.length} waits were` : 'wait was'} read from the program (${plan.code}); the other parts reuse the last one`);
+  const timingOf = (plan, n) => (plan.scene ? `the waits of this routine were read from the program (${plan.code}); not compared with a running game` : plan.like ? `no fixed wait found; ${plan.like} is a guess` : plan.waits?.includes(null) ? `some waits were read from the program (${plan.code}); the other parts are a guess` : plan.reuses && plan.waits ? `these pictures reuse the last wait read from the program (${plan.code})` : !plan.waits ? `no fixed wait found; ${DEFAULT_WAIT} ticks is a guess` : plan.waits.length >= n ? `waits read from the program (${plan.code}); not compared with a running game` : `the first ${plan.waits.length > 1 ? `${plan.waits.length} waits were` : 'wait was'} read from the program (${plan.code}); the other parts reuse the last one`);
 
   const write = ({ object, entry, folder, title, steps, replay, order, timing, source, category, body, move, note = '' }) => {
-    const pictures = steps.map(s => s.parts.map(o => { const table = game.paletteAt(s.colours.at); return { ...game.sprites.get(o), palette: table, basis: s.colours.basis, colour: v => table.colours[(s.colours.flat ?? v) - 1] }; })), used = pictures.flat();
+    const dressed = (o, c, [dx, dy] = [0, 0]) => { const table = game.paletteAt(c.at), p = game.sprites.get(o); return { ...p, x: p.x - dx, y: p.y - dy, palette: table, basis: c.basis, colour: v => table.colours[(c.flat ?? v) - 1] }; };
+    const pictures = steps.map(s => [...s.parts.map(o => dressed(o, s.colours)), ...(s.over?.parts ?? []).map(o => dressed(o, s.over.colours, s.over.at))]), used = pictures.flat();
     used.forEach(p => shown.add(p.offset));
     const c = composeSteps(steps.map((s, i) => ({ target: i, x: s.x ?? 0, y: s.y ?? 0, flipped: !!s.flipped, upsideDown: !!s.upsideDown })), i => pictures[i]), short = steps.some((s, i) => !s.colours.flat && pictures[i].some(p => p.top > p.palette.count));
     const colours = used.every(p => PROVEN.includes(p.basis)) && !short ? 'proven' : 'estimated', basis = uniq(used.map(p => `${p.palette.name}: ${BASIS[p.basis]}`));
@@ -67,24 +69,33 @@ function spriteExport({ game, lib, writeBundle, classify, shown, soundOf = () =>
 
   // ---- fighters ---------------------------------------------------------------------------------------------------------
   const claimed = new Set();
+  /** The steps of a move with a second object, which has its own pictures and colours. */
+  const sceneOf = (body, all, plan, f) => {
+    const other = all.find(s => (s.table === 'A' ? String(s.slot) : `B${s.slot}`) === plan.scene.with), play = plan.scene.play.some(([op]) => op === 'with') ? plan.scene.play : [['with', 0], ...plan.scene.play];
+    const replay = playScene(body.map(withSounds), other.parts.map(withSounds), play), seconds = replay.steps.filter(s => s.second).map(s => s.second), attached = game.sprites.get(game.frameParts(seconds[0].target)[0]).ownPalette;
+    const colours = attached === COMMON ? colour(COMMON, 'attached') : plan.scene.colours ? named(plan.scene.colours, f) : fighterColours(f), [dx, dy] = plan.scene.at ?? [0, 0];
+    return { ...replay, steps: replay.steps.map(({ second, ...s }) => ({ ...s, ...(second ? { over: { parts: game.frameParts(second.target), colours, at: [dx + second.x, dy + second.y] } } : {}) })) };
+  };
   const writeFighter = (own, f) => {
     const [moves, specials] = own.slots, groups = new Map(), body = { ground: game.i16(0x6c240 + 2 * f) }, entry = `mk2:${own.id}`, key = s => (s.table === 'A' ? String(s.slot) : `B${s.slot}`);
     const ruleOf = k => own.moves[k] ?? (own.ownMoves ? undefined : lib.moves[k]);
-    for (const s of slotsOf(game, f, { moves, specials })) {
+    const all = slotsOf(game, f, { moves, specials });
+    for (const s of all) {
       [...s.parts, ...s.after].forEach(p => claimed.add(p.start)); claimed.add(s.start);
       if (!s.parts.length) continue;
       const slot = key(s), rule = ruleOf(slot) ?? { title: `Move ${slot}`, family: lib.families[0], from: 'standing', to: 'standing' };
+      if (rule.unused || (rule.needs === 'victim' && f >= PLAYABLE)) continue;       // nothing in the program starts this slot for this fighter
       // Behind a row of punches lie several short ends, one for each arm and height; the program picks one of them.
       const ends = !s.after.length ? [] : FLURRIES.includes(s.slot) && !own.ownMoves && s.table === 'A' ? s.after.map(p => [p]) : [s.after];
       const ending = ends.map((list, i) => ({ list, title: `${rule.title}, ${rule.object ? 'when it hits' : 'ending'}${ends.length > 1 ? ` ${i + 1}` : ''}`, waits: rule.waits && [rule.waits.at(-1)], holds: undefined, reuses: true, action: undefined, stays: undefined, travel: undefined, tail: `-end${i ? i + 1 : ''}` }));
       let last = null;
       [...(rule.split ?? [{}]), ...ending].forEach((piece, n) => {
-        const parts = piece.list ?? (piece.parts ? piece.parts.map(i => s.parts[i]).filter(Boolean) : s.parts), plan = { ...rule, ...rule.waitsFor?.[f], ...piece }, waits = piece.list ? piece.waits : rule.waitsFor?.[f] ?? plan.waits;
-        const replay = joinedOf(parts, { ...plan, waits }, f), first = game.frameParts(replay.steps[0].target)[0], attached = game.sprites.get(first).ownPalette;
-        const start = (piece.list && last) ?? named(plan.colours, f) ?? (plan.object && attached === COMMON ? colour(COMMON, 'attached') : attached === COMMON ? colour(COMMON, 'attached') : fighterColours(f)), steps = dress(replay, start, f, plan);
+        const parts = piece.list ?? (piece.parts ? piece.parts.map(i => s.parts[i]).filter(Boolean) : s.parts), plan = { ...rule, ...rule.per?.[f], ...piece, ...(piece.list ? { scene: undefined } : {}) }, waits = plan.waits;
+        const replay = plan.scene ? sceneOf(parts, all, plan, f) : joinedOf(parts, plan, f), first = game.frameParts(replay.steps[0].target)[0], attached = game.sprites.get(first).ownPalette;
+        const start = (piece.list && last) ?? (plan.colours === 'common' && attached === COMMON ? colour(COMMON, 'attached') : plan.sameObject ? colour(COMMON, 'code') : named(plan.colours, f)) ?? (plan.object && attached === COMMON ? colour(COMMON, 'attached') : attached === COMMON ? colour(COMMON, 'attached') : fighterColours(f)), steps = dress(replay, start, f, plan);
         last = steps.at(-1).colours;
         if (rule.becomes !== undefined) steps.at(-1).colours = fighterColours(rule.becomes);
-        const id = JSON.stringify([n && slot, plan.object, steps.map(x => [x.parts, x.x, x.y, x.flipped, x.upsideDown, x.held, x.ticks, x.colours.at]), replay.loops, replay.loopStart, replay.callbacks]);
+        const id = JSON.stringify([n && slot, plan.object, steps.map(x => [x.parts, x.x, x.y, x.flipped, x.upsideDown, x.held, x.ticks, x.colours.at, x.over]), replay.loops, replay.loopStart, replay.callbacks]);
         if (groups.has(id)) groups.get(id).slots.push(slot); else groups.set(id, { slots: [slot], rule: plan, waits, parts, steps, replay, tail: piece.tail ?? (n ? `-${n + 1}` : '') });
       });
     }
@@ -98,7 +109,7 @@ function spriteExport({ game, lib, writeBundle, classify, shown, soundOf = () =>
       const move = thing ? null : moveFacts({ fighter: own.key, slots: [slot], steps, ticks: DEFAULT_WAIT, replay, folderOf }, readings);
       if (move) for (const e of move.events) if (e.sound_code !== undefined) { const known = soundOf(e.sound_code); if (known) e.sound = known.entry; }
       write({ object: thing ? `${own.name} ${rule.objectName ?? thing.replace(/-/g, ' ')}` : own.name, entry: thing ? `${entry}-${thing}` : entry, folder: `${own.id}.${nameOf(slot)}${tail}`, title: rule.title, steps, replay, order, timing,
-        source: { table: `0x${game.u32((/^B/.test(slot) ? game.AT.specials : game.AT.moves) + 4 * f).toString(16)}`, slots }, category: thing ? 'effect' : own.category, body: thing ? null : body, move, note: [own.note, rule.note].filter(Boolean).join(' ') });
+        source: { table: `0x${game.u32((/^B/.test(slot) ? game.AT.specials : game.AT.moves) + 4 * f).toString(16)}`, slots }, category: thing ? 'effect' : own.category, body: thing ? null : body, move, note: [own.note, rule.scene && `The game draws two objects here, and they are joined in these pictures: ${rule.scene.title}.`, rule.note].filter(Boolean).join(' ') });
     }
   };
 

@@ -58,7 +58,8 @@ function joinParts(parts, plan, fallback) {
     const r = replayStream(part, state), first = steps.length, n = r.steps.length;
     wait = plan.waits?.[k] ?? wait;
     const extra = (plan.holds?.[k] ?? 0) + (k === 0 && plan.air ? Math.max(0, plan.air - wait * n) : 0);
-    r.steps.forEach((s, i) => steps.push({ ...s, ticks: i < n - 1 || !extra ? wait : s.held ? extra : wait + extra }));
+    const each = i => (Array.isArray(wait) ? wait[Math.min(i, wait.length - 1)] : wait);          // a list gives the waits picture by picture
+    r.steps.forEach((s, i) => steps.push({ ...s, ticks: i < n - 1 || !extra ? each(i) : s.held ? extra : each(i) + extra }));
     callbacks.push(...r.callbacks.map(c => ({ ...c, beforeStep: c.beforeStep + first })));
     spans.push({ first_frame: first, frames: n, ticks_per_frame: wait, extra_ticks_on_last_frame: extra });
     state = r.end; last = r;

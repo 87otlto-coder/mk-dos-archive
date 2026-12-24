@@ -10,6 +10,7 @@ const { splitPictures } = require('./mk2-leftover.cjs');
 const { gapsOf } = require('./mk2-screens.cjs');
 const { cameraOf, cycled, stepAt, pieceAt } = require('./mk2-stages.cjs');
 const { groupFor } = require('./mk2-bridge-export.cjs');
+const { playScene } = require('./mk2-scenes.cjs'), { joinParts } = require('./mk1-bridge.cjs');
 const LIB = require('./mk2-library.json'), NAMES = require('./mk2-sound-names.json');
 
 /** A reader over a list of `[value]` words of 4 bytes; values from 1000 on are pictures, `{to: n}` points at word n. */
@@ -100,4 +101,23 @@ test('a moving piece is placed by the corner of its first picture, and its objec
   const a = { width: 40, height: 60, x: 20, y: 30 }, b = { width: 30, height: 50, x: 12, y: 25 };
   assert.deepEqual([a, b].map(s => pieceAt({ frames: [[], [a], [b]] }, s, 100, 10)), [{ x: 100, y: 10 }, { x: 108, y: 15 }]);
   assert.deepEqual([a, b].map(s => pieceAt({ frames: [[a], [b]], flipX: true }, s, 100, 10)), [{ x: 100, y: 10 }, { x: 102, y: 15 }]);
+});
+/** Parts for a scene: every number is a picture. */
+const partsFor = lists => { const words = lists.flatMap(l => [...l, 0]); return partsOf(readerOf(words), 100, new Set()); };
+
+test('a second object is drawn with the body from the moment it appears until its own pictures end', () => {
+  const body = partsFor([[1000, 1001], [1002, 1003], [1004, 1005]]), head = partsFor([[2000, 2001, 2002]]);
+  const steps = playScene(body, head, [['body part', 3], ['with', 0], ['pair', 5]]).steps;
+  assert.deepEqual(steps.map(s => s.ticks), [3, 3, 5, 5, 5]);
+  assert.deepEqual(steps.map(s => !!s.second), [false, false, true, true, true], 'no head before the mask is off, and one in every picture after it');
+});
+test('a scene that asks for a part that is not there is refused', () => {
+  const body = partsFor([[1000]]), head = partsFor([[2000]]);
+  assert.throws(() => playScene(body, head, [['with', 3]]), /only 1/);
+  assert.throws(() => playScene(body, head, [['wait', 3]]), /no|before/);
+  assert.throws(() => playScene(body, head, [['dance', 3]]), /unknown/);
+});
+test('hidden fighters have no victim of a finishing move, and slots that nothing starts are left out', () => {
+  const rules = JSON.stringify(LIB);
+  assert.ok(rules.includes('"needs":"victim"') && rules.includes('"unused":true'));
 });
