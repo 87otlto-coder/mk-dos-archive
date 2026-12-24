@@ -14,6 +14,7 @@ const { loadProgram } = require('./mk2-program.cjs');
 
 const EXE_SHA256 = 'fa93afdc74160ef7bccf1454cd951bdf6008fb418d9c97f9e8c44a36f29f2c65';
 const AT = {
+  selectStreams: [0x2fa18, 0x2feac],
   fileNames: [0x5029d, 0x50753], palettes: [0x10000, 0x81779],
   moves: 0x6d544, specials: 0x6d588, coloursOne: 0x6c1b8, coloursTwo: 0x6c1fc, fighters: 17,
   stages: 0x65bec, stageCount: 31, floors: 0x7ef54, caveColours: 0x6ce44,
@@ -122,13 +123,15 @@ function loadGame(folder) {
   }
   const tiles = new Map(), tile = o => { if (!tiles.has(o)) { const t = picture(o, 4); if (!t) return null; tiles.set(o, t); } return tiles.get(o); };
 
+  // The select screen keeps its twelve streams between the instructions, in the code object.
+  const listed = (o, n) => inData(o, n) || (o >= AT.selectStreams[0] && o + n <= AT.selectStreams[1]);
   const frameParts = t => {
     if (sprites.has(t)) return [t];
     const list = [];
-    for (let o = t, n = 0; inData(o, 4) && n < 48; o += 4, n++) { const v = u32(o); if (!v) return list.length ? list : null; if (!pointers.has(o) || !sprites.has(v)) return null; list.push(v); }
+    for (let o = t, n = 0; listed(o, 4) && n < 48; o += 4, n++) { const v = u32(o); if (!v) return list.length ? list : null; if (!pointers.has(o) || !sprites.has(v)) return null; list.push(v); }
     return null;
   };
-  const readerFor = fighter => ({ fighter, u32: o => (inData(o, 4) ? u32(o) : null), u16, i16, frameParts, pointer: o => pointers.has(o) });
+  const readerFor = fighter => ({ fighter, u32: o => (listed(o, 4) ? u32(o) : null), u16, i16, frameParts, pointer: o => pointers.has(o) });
 
   /** One picture layer of a stage or screen: tiles placed on their own plane. */
   const layers = new Map();
