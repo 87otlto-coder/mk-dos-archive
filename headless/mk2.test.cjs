@@ -134,3 +134,25 @@ test('every sound name says how sure it is, and a proven one says when the game 
     if (n.status === 'proven') assert.ok(n.when, file);
   }
 });
+
+test('a short back layer is carried on to both sides, mirrored or repeated, and the layers of the game stay as they are', () => {
+  const { widened } = require('./mk2-stages.cjs');
+  const block = (x, width, flipX = false) => ({ x, y: 0, flipX, picture: { width, height: 8 } });
+  const stage = { y: 0, starts: [10], order: [{ kind: 'list', list: 7, camera: 0 }], layers: [{ name: 'sky', list: 7, x: 10, y: 0, blocks: [block(0, 20), block(20, 10)] }] };
+  const covered = s => { const seen = new Set(); s.layers.forEach(l => l.blocks.forEach(b => { for (let x = 0; x < b.picture.width; x++) seen.add(b.x + l.x - 10 + x); })); return seen; };
+  const wide = widened(stage, -50, 90, { 7: true }), seen = covered(wide);
+  for (let x = -50; x < 90; x++) assert.ok(seen.has(x), `nothing at ${x}`);
+  assert.equal(wide.layers[0], stage.layers[0]);
+  const added = wide.layers[1].blocks.map(b => [b.x - 10, b.picture.width, b.flipX]);
+  assert.ok(added.some(b => b.join() === '30,10,true') && added.some(b => b.join() === '40,20,true') && added.some(b => b.join() === '60,20,false'));
+  const plain = widened(stage, 0, 60, { 7: { strip: 10, plain: true } }).layers[1].blocks;
+  assert.deepEqual(plain.map(b => [b.x - 10, b.flipX]), [[30, false], [40, false], [50, false]]);
+  assert.equal(widened(stage, 0, 30, { 7: true }).layers.length, 1);
+});
+
+test('a floor row that is shifted goes on with the row that follows it in the file', () => {
+  const { floorPicture } = require('./mk2-stages.cjs');
+  const bytes = Buffer.concat([Buffer.alloc(896, 1), Buffer.alloc(896, 2)]);
+  const { left, picture } = floorPicture({ files: { 0: { bytes } } }, { file: 0, at: 0, rows: 2 }, 0x120 - 0x70), at = (x, y) => picture.indices[y * picture.width + x];
+  assert.deepEqual([left, picture.width, at(895, 0), at(896, 0), at(0, 1), at(1, 1)], [0, 897, 1, 2, 1, 2]);
+});
