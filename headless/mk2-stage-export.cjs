@@ -1,13 +1,18 @@
 'use strict';
 /** Writes the ten fighting stages of MK2 and their moving pieces as bundles: the whole stage, the starting view, a camera ride and the layers. */
 const { composedScene } = require('./mk1-stage-export.cjs');
-const { VIEW, readStage, piecesOf, sceneAt, floorPicture, cameraOf, paint, boxOf, pieceAt, stepAt, range } = require('./mk2-stages.cjs');
+const { VIEW, readStage, widened, piecesOf, sceneAt, floorPicture, cameraOf, paint, boxOf, pieceAt, stepAt, range } = require('./mk2-stages.cjs');
 
 const RIDE = { step: 2, pixels: 4 };            // our choice, as for MK1: 2 pixels a tick
 const START = { offsets: [0x53, 0xec], basis: 'read from the program: the routines at 0x33ec7 and 0x33f4c put the fighters 83 and 236 pixels right of the camera; the height is the floor line of the stage' };
 const STAGES = {
   0: ['dead-pool', 'The Dead Pool'], 1: ['kombat-tomb', 'Kombat Tomb'], 2: ['wasteland', 'The Wasteland'], 3: ['tower', 'The Tower'], 4: ['living-forest', 'The Living Forest'],
   5: ['armory', 'The Armory'], 6: ['pit', 'The Pit II'], 7: ['portal', 'The Portal'], 8: ['arena', "Kahn's Arena"], 9: ['goros-lair', "Goro's Lair"],
+};
+/** Layers to carry on at the sides of the full-width picture, by stage and list; see `widened`. Our choice: the game never shows more of them. */
+const WIDE = {
+  0: { 0: true }, 1: { 5: true, 3: true, 2: { below: 100, strip: 85, plain: true } }, 2: { 7: true, 6: true, 4: true }, 3: {}, 4: { 7: true, 6: true, 5: true, 3: true }, 5: { 4: true, 3: { cut: [2, 2] } },
+  6: { 6: { strip: 64 }, 5: true, 2: true }, 7: { 5: { strip: 80, other: true } }, 8: { 7: true, 6: true, 3: true, 2: { cut: [12, 12] } }, 9: { 5: { cut: [12, 82] }, 4: true, 1: true, 2: true, 0: true },
 };
 /** People and things that a stage shows, as assets of their own: piece names -> [entry, object, kind, titles of its pictures]. */
 const ACTORS = {
@@ -83,8 +88,8 @@ function writeStage({ game, index, writeBundle, classify, actors }) {
   const source = { part: 'stages', record: index, layers: stage.layers.map(l => ({ name: l.name, x: l.x, y: l.y, list: l.list, starts_in_the_middle: stage.centred.includes(l.name) })) };
   const timing = { timing: { status: 'estimated', basis: 'waits and speeds read from the program; not compared with a running game' } };
 
-  const scene = (part, title, box, text, keep, more = {}) => {
-    const made = layersOf(game, stage, pieces, box, keep), first = paint(made.items, { ...box, sky: stage.sky }), moving = made.layers.length > 0;
+  const scene = (part, title, box, text, keep, more = {}, on = stage, living = pieces) => {
+    const made = layersOf(game, on, living, box, keep), first = paint(made.items, { ...box, sky: stage.sky }), moving = made.layers.length > 0;
     writeBundle({ kind: 'stages', object: more.object ?? name, entry: more.entry ?? entry, folder: `stage.${more.folder ?? id}.${part}`, title, width: box.width, height: box.height, ticks: 60, anchor: [0, 0], images: [first], palettes: palettes(made.items),
       status: { ...status, ...(lively && moving ? { timing: 'estimated' } : {}), ...more.status }, source, note: note(text, more.note),
       ...(moving ? { scene: composedScene({ back: made.back, layers: made.layers }, lively ? pieces.ticks : 60, box, 'mk2-stage') } : {}),
@@ -92,10 +97,14 @@ function writeStage({ game, index, writeBundle, classify, actors }) {
     return made;
   };
 
-  // The whole stage: every layer at full width, down to the lowest line that the starting camera shows. The Pit goes on to its floor.
-  const all = sceneAt(game, stage, pieces, 0, stage.start), box = boxOf(all.filter(i => !i.piece));
-  if (index !== 6) box.height = VIEW.height - box.top;
-  const whole = scene('00-1-whole', 'Whole stage lined up as at the start of a fight', box, `Every layer at full width, lined up as it is when a fight starts.${index === 6 ? ' It goes down to the end of its tallest layer; how far the camera follows a falling fighter was not read.' : ' It ends where the screen ends; the separate layers show what lies below that.'} Some layers of the sky are only as wide as the screen, as in the game.`);
+  // The whole stage: as wide as the camera can go, as high as the screen, lined up as at the start of a fight. The slow back layers end
+  // inside that width, because the game never shows more of them there; they are carried on, and that part is our choice.
+  const ground = stage.order.find(o => o.kind === 'floor'), from = Math.max(stage.left - stage.start, ground ? 1 - cameraOf(stage, ground.camera, stage.start) : -Infinity), to = Math.min(stage.right - stage.start + VIEW.width, ground ? 895 - cameraOf(stage, ground.camera, stage.start) : Infinity);
+  const box = { left: from, top: 0, width: to - from, height: VIEW.height }, wide = widened(stage, box.left, box.left + box.width, WIDE[index]);
+  const added = wide.layers.length > stage.layers.length, extra = (pieces.carriedOn ?? []);
+  const wideText = `As wide as the camera can go and as high as the screen, lined up as it is when a fight starts. ${added ? 'The far layers scroll more slowly and are too short for this width, so at the sides they are carried on with mirrored copies of themselves; that part is our choice, and the game never shows it. The layers as they are in the game are separate pictures.' : 'Nothing had to be added at the sides.'}`;
+  const authored = added ? { status: { arrangement: 'authored' } } : {};
+  const whole = scene('00-1-whole', 'Whole stage', box, wideText, undefined, { ...authored, extra: { carried_on: wide.layers.slice(stage.layers.length).map(l => l.name) } }, wide, extra.length ? pieces.plus(extra) : pieces);
   scene('00-2-view', 'As on screen when a fight starts', { left: 0, top: 0, ...VIEW }, 'The 320 by 200 screen with the camera at its starting place, without the fighters.');
   const stops = span(stage.left, stage.right + 1, RIDE.pixels), ride = stops.map((x, i) => sceneAt(game, stage, pieces, i * RIDE.step, x));
   writeBundle({ kind: 'stages', object: name, entry, folder: `stage.${id}.00-3-ride`, title: 'Camera ride from left to right', width: VIEW.width, height: VIEW.height, ticks: RIDE.step, anchor: [0, 0], images: ride.map(i => paint(i, { ...VIEW, sky: stage.sky })), palettes: palettes(ride[0]),
@@ -114,14 +123,14 @@ function writeStage({ game, index, writeBundle, classify, actors }) {
   });
 
   // People and moving things as assets of their own, with their place in the whole picture.
-  const place = (b, order) => ({ stage: entry, position: [b.left - box.left + Math.round(b.width / 2), b.top - box.top + b.height], order, of: whole.of, status: 'proven', basis: `read from ${record}: the place in the full-width picture as it is lined up when a fight starts, given for the middle of the bottom edge` });
-  for (const layer of whole.layers.filter(l => l.piece)) {
+  const place = (b, order) => ({ stage: entry, position: [b.left - box.left + Math.round(b.width / 2), b.top - box.top + b.height], order, of: whole.of, status: 'proven', basis: `read from ${record}: the place in the picture of the whole stage as it is lined up when a fight starts, given for the middle of the bottom edge` });
+  for (const layer of whole.layers.filter(l => l.piece && !l.piece.carriedOn)) {
     const p = layer.piece, [actor, object, category, title] = actorOf(p.name), own = boxOf(layer.frames.map(f => ({ x: f.box.left, y: f.box.top, picture: f.box })));
     actors.add({ actor, object, category, title, piece: p, own, frames: layer.frames, home: { ...place(own, layer.rank), which: p.name.replace(/-/g, ' ') }, record, palettes: [...new Set(p.frames.flat().map(s => game.paletteAt(s.ownPalette ?? pieces.floorColours).name))], pictures: p.frames.flat() });
   }
   if (!pieces.pieces.some(p => p.person)) return;
-  scene('00', 'Whole stage without its people', box, 'The full stage with its people left out. The game never shows it like this: leaving them out is our choice, and every other piece stands where the game has it.', i => !i.piece?.person,
-    { entry: `${entry}-empty`, object: `${name}, empty`, folder: `${id}-empty`, status: { arrangement: 'authored' }, extra: { same_places_as: entry, people: [...new Set(pieces.pieces.filter(p => p.person).map(p => `mk2:${actorOf(p.name)[0]}`))] } });
+  scene('00', 'Whole stage without its people', box, `${wideText} Its people are left out. The game never shows it like this: leaving them out is our choice, and every other piece stands where the game has it.`, i => !i.piece?.person,
+    { entry: `${entry}-empty`, object: `${name}, empty`, folder: `${id}-empty`, status: { arrangement: 'authored' }, extra: { same_places_as: entry, people: [...new Set(pieces.pieces.filter(p => p.person).map(p => `mk2:${actorOf(p.name)[0]}`))] } }, wide, extra.length ? pieces.plus(extra) : pieces);
   classify(`${entry}-empty`, 'level', record);
 }
 

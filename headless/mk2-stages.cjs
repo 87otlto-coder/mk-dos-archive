@@ -39,15 +39,47 @@ function readStage(game, index, at = game.u32(game.AT.stages + 4 * index)) {
 /** The camera of one list when the fighters' camera is at `x`. */
 const cameraOf = (stage, n, x) => stage.starts[n] + Math.trunc((x - stage.start) * stage.speed[n]);
 
-/** The floor for a camera position, as a picture on the plane of its own camera. Each row is shifted a little more than the one above. */
+/**
+ * The floor for a camera position, as a picture on the plane of its own camera. Each row is shifted a little more than the one above.
+ * The game copies every row in one go from the shifted place (0x13d72), so where a row ends its neighbour in the file goes on.
+ */
 function floorPicture(game, floor, camera) {
   const bytes = game.files[floor.file].bytes, skew = Math.trunc((FLOOR_CENTRE - camera) * 65536 / 0x70), shift = range(floor.rows).map(r => (skew * r) >> 16);
   const left = Math.min(...shift), width = FLOOR_WIDTH + Math.max(...shift) - left, indices = new Uint8Array(width * floor.rows), opaqueMask = new Uint8Array(width * floor.rows);
   for (let r = 0; r < floor.rows; r++) {
-    const from = floor.at + r * FLOOR_WIDTH, to = r * width + shift[r] - left;
-    indices.set(bytes.subarray(from, from + FLOOR_WIDTH), to); for (let x = 0; x < FLOOR_WIDTH; x++) opaqueMask[to + x] = indices[to + x] ? 1 : 0;
+    const from = floor.at + r * FLOOR_WIDTH - shift[r] + left;
+    for (let x = 0; x < width; x++) if (from + x >= floor.at && from + x < bytes.length) { indices[r * width + x] = bytes[from + x]; opaqueMask[r * width + x] = bytes[from + x] ? 1 : 0; }
   }
   return { left, picture: { width, height: floor.rows, indices, opaqueMask } };
+}
+
+/**
+ * The stage with its short back layers carried on to both sides, for a picture as wide as the camera can go. Slow layers are only as wide as
+ * the game needs them; lined up at full width they end in the middle of the picture. `wide` names the lists to carry on: `true` mirrors the whole
+ * layer again and again, or { strip: width of the mirrored part, cut: [left, right] pixels where the ends are ragged, below: only blocks from
+ * this height on the screen, other: true to take the left strip from the right end,
+ * plain: true to repeat without mirroring }.
+ */
+function widened(stage, from, to, wide) {
+  const layers = [...stage.layers];
+  for (const [key, how] of Object.entries(wide)) {
+    const { strip: part, cut = [0, 0], below = -Infinity, other, plain } = how === true ? {} : how;
+    const list = Number(key), order = stage.order.find(o => o.kind === 'list' && o.list === list), c = stage.starts[order.camera], own = stage.layers.filter(l => l.list === list);
+    const blocks = own.flatMap(l => l.blocks.map(b => ({ ...b, x: b.x + l.x, y: b.y + l.y, right: b.x + l.x + b.picture.width }))).filter(b => b.y - stage.y >= below);
+    const left = Math.min(...blocks.map(b => b.x)), right = Math.max(...blocks.map(b => b.right)), more = [], first = left + cut[0], last = right - cut[1], width = Math.min(part ?? Infinity, last - first);
+    const carry = (edge, side, end) => {        // side -1: to the left of `edge`, 1: to the right
+      const near = side < 0 && !other ? first : last - width, strip = blocks.filter(b => (part ? b.x >= near && b.right <= near + width : b.x < near + width && b.right > near));
+      if (!strip.length) throw new Error(`no blocks to carry on in list ${list}`);
+      for (let k = 0; side < 0 ? edge - k * width > end : edge + k * width < end; k++) {
+        const to = side < 0 ? edge - (k + 1) * width : edge + k * width, turn = !plain && k % 2 === 0;
+        more.push(...strip.map(({ right: r, ...b }) => ({ ...b, x: turn ? to + near + width - r : to + b.x - near, flipX: turn ? !b.flipX : b.flipX })));
+      }
+    };
+    if (first - c > from) carry(first, -1, from + c);
+    if (last - c < to) carry(last, 1, to + c);
+    if (more.length) layers.push({ ...own[0], name: `${own[0].name}, carried on`, x: 0, y: 0, blocks: more });
+  }
+  return { ...stage, layers };
 }
 
 /** The colours of a table while the game turns part of them round: `first` and `count` colours, one step every `ticks`. */
@@ -108,7 +140,7 @@ function piecesOf(game, stage) {
   const make = (floorColours, ticks, pieces, more = {}) => {
     const colour = game.paletteAt(floorColours);
     const placedParts = (p, t) => { const [x, y] = p.at(t); return p.frames[stepAt(p.steps, t)].map((s, i) => ({ picture: s, palette: s.ownPalette ? game.paletteAt(s.ownPalette) : colour, ...pieceAt(p, s, x, y), flipX: p.flipX, list: p.list, depth: p.depth ?? 0, order: 1000 + i, piece: p })); };
-    return { floorColours, ticks, pieces, draw: t => pieces.filter(p => !p.shown || p.shown(t)).flatMap(p => placedParts(p, t)), ...more };
+    return { floorColours, ticks, pieces, draw: t => pieces.filter(p => !p.shown || p.shown(t)).flatMap(p => placedParts(p, t)), plus: extra => make(floorColours, ticks, [...pieces, ...extra], more), ...more };
   };
   switch (stage.index) {
     case 0: return make(0x374ea, 78, [], { cycle: cycle(0x374ea, 0x43, 13, 6, true), about: 'The acid moves by turning 13 of its colours round, one step every 6 ticks.' });
@@ -140,12 +172,13 @@ function piecesOf(game, stage) {
     }
     case 8: {
       const prisoner = (name, table, n, x, y, wait) => ({ name, person: true, list: 0, frames: pictures(table, n), steps: [[0, wait], ...even(n, 8)], at: () => [start + x, stage.y + y] });
-      return make(0x378b6, 480, [...[0x12b, 0x1a4, 0x21d, 0x296, 0x30f, 0x388].map((x, i) => ({ name: `crowd-${i + 1}`, crowd: true, list: 5, frames: [[sprite(0x68688)], [sprite(0x68698)]], steps: [[0, 8], [1, 8], [0, 8]], at: parked(x, 0x85) })),
+      const people = (x, i) => ({ name: `crowd-${i + 1}`, crowd: true, list: 5, frames: [[sprite(0x68688)], [sprite(0x68698)]], steps: [[0, 8], [1, 8], [0, 8]], at: parked(x, 0x85) });
+      return make(0x378b6, 480, [...[0x12b, 0x1a4, 0x21d, 0x296, 0x30f, 0x388].map(people),
         prisoner('sonya', 0x68578, 9, 0x147, 0x44, 48), prisoner('kano', 0x685c8, 7, -0x66, 0x45, 40), { name: 'shao-kahn', person: true, list: 0, frames: one(0x686b8), steps: [[0, 1]], at: () => [start + 0x7b, stage.y + 0x2b] }],
-      { random: 'The prisoners move after a random wait of 33 to 52 ticks, here always 48 for Sonya and 40 for Kano.', about: 'The crowd changes between two pictures. Shao Kahn sits on his throne unless he is one of the two fighters.' });
+      { carriedOn: [-4, -3, -2, -1, 6, 7, 8].map(k => ({ ...people(0x12b + 0x79 * k, k + 10), carriedOn: true })), random: 'The prisoners move after a random wait of 33 to 52 ticks, here always 48 for Sonya and 40 for Kano.', about: 'The crowd changes between two pictures. Shao Kahn sits on his throne unless he is one of the two fighters.' });
     }
     case 9: return make(0x374ea, 1, [], { about: 'Nothing moves here.' });
     default: throw new Error(`stage ${stage.index} is not a place to fight`);
   }
 }
-module.exports = { VIEW, LIST_ZERO, scaled, readStage, cameraOf, floorPicture, cycled, sceneAt, piecesOf, stepAt, bob, paint, boxOf, pieceAt, range };
+module.exports = { VIEW, LIST_ZERO, scaled, readStage, cameraOf, floorPicture, cycled, widened, sceneAt, piecesOf, stepAt, bob, paint, boxOf, pieceAt, range };
