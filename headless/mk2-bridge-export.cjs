@@ -37,7 +37,7 @@ function parseArgs(argv) {
 }
 
 /** Group and place in lists of an asset: fighters one by one, stages, people of the stages, screens, effects, then the sounds. */
-const SOUND_GROUPS = [['announcer', 'Announcer'], ['speech', 'Speech'], ['shao-kahn', 'Shao Kahn, voice'], ['kintaro', 'Kintaro, voice'], ['voice', 'Voices of the fighters'], ['effect', 'Sound effects'], ['music', 'Music']];
+const SOUND_GROUPS = [['announcer', 'Announcer'], ['speech', 'Speech'], ['shao-kahn', 'Shao Kahn, voice'], ['kintaro', 'Kintaro, voice'], ['voice', 'Cries of the fighters'], ['effect', 'Sound effects'], ['unknown', 'Sounds that are not identified'], ['music', 'Music']];
 function groupFor(entry, kind, fighters) {
   const id = entry.slice('mk2:'.length), group = (key, name, evidence, order) => ({ order, group: { id: `mk2-${key}`, name, verification: 'suggested', evidence: [`${evidence}.`] } });
   if (kind) { const n = SOUND_GROUPS.findIndex(g => g[0] === kind); return group(`sounds-${kind}`, SOUND_GROUPS[n][1], kind === 'music' ? 'music files of the game' : 'our reading of the file names', 700 + n); }

@@ -2,7 +2,8 @@
 /**
  * The music files of MK2 (.MID, .AWE, .GVS, .LAP, .SBL): one song per file, one variant per sound card. They are not standard MIDI
  * files. Byte 0 is 1, the word at 1 points at a list of songs, and a song is: ticks per beat, beats a minute, number of tracks,
- * one word per track. A track is a row of (delay, command); a delay is a MIDI variable-length number.
+ * one word per track. A track is a row of (delay, command); a delay is a MIDI variable-length number. What each command does is
+ * read from GMI.BIN, the driver that turns them into MIDI messages: 0x95 is sent as pitch bend (0xE0) and 0x9B as pan (controller 10).
  */
 const NONE = [], ONE = 1;
 const ARGS = { 0x90: ONE, 0x91: 0, 0x92: ONE, 0x93: ONE, 0x95: ONE, 0x96: ONE, 0x97: ONE, 0x98: 0, 0x99: 0, 0x9b: ONE, 0x9c: 0, 0x9d: 2 };
@@ -34,10 +35,10 @@ function parseTrack(bytes, from, to) {
     else if (code === 0x99) events.push({ tick, type: 'last-off' });
     else if (code === 0x92) events.push({ tick, type: 'program', value: a });
     else if (code === 0x93) events.push({ tick, type: 'tempo', value: a });
-    else if (code === 0x95) events.push({ tick, type: 'control', control: 10, value: a });
+    else if (code === 0x95) events.push({ tick, type: 'bend', value: a });
     else if (code === 0x96) events.push({ tick, type: 'control', control: 7, value: a });
     else if (code === 0x97) events.push({ tick, type: 'fm-only', value: a });
-    else if (code === 0x9b) events.push({ tick, type: 'bend', value: a });
+    else if (code === 0x9b) events.push({ tick, type: 'control', control: 10, value: a });
     else if (code === 0x9d) events.push({ tick, type: 'control', control: a, value: c });
     else if (code === 0x9c) loopStart = tick;
     else { ended = true; loops = code === 0x98; }

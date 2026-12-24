@@ -94,7 +94,7 @@ test('every fighter has a group of its own, and names are not used twice', () =>
   for (const id of ids) assert.equal(groupFor(`mk2:${id}`, null, LIB.fighters).group.id, `mk2-${id}`);
   assert.equal(groupFor('mk2:stage:pit', null, LIB.fighters).group.id, 'mk2-stages');
   assert.equal(groupFor('mk2:sound:gong', 'effect', LIB.fighters).group.name, 'Sound effects');
-  const files = Object.values(NAMES.sounds).flatMap(l => Object.keys(l));
+  const files = Object.keys(NAMES.sounds);
   assert.equal(new Set(files).size, files.length);
 });
 test('a moving piece is placed by the corner of its first picture, and its object point then stays', () => {
@@ -120,4 +120,17 @@ test('a scene that asks for a part that is not there is refused', () => {
 test('hidden fighters have no victim of a finishing move, and slots that nothing starts are left out', () => {
   const rules = JSON.stringify(LIB);
   assert.ok(rules.includes('"needs":"victim"') && rules.includes('"unused":true'));
+});
+test('command 0x95 bends the pitch and 0x9b sets left and right, as the MIDI driver of the game sends them', () => {
+  // one track: note, bend 80, pan 34, end
+  const track = [0, 0x81, 0, 60, 100, 0, 0x95, 80, 0, 0x9b, 34, 4, 0x91], at = 3 + track.length;
+  const song = parseSong(Buffer.from([1, at, 0, ...track, at + 2, 0, 24, 120, 1, 3, 0]));
+  assert.deepEqual(song.tracks[0].events.slice(1).map(e => [e.type, e.control, e.value]), [['bend', undefined, 80], ['control', 10, 34]]);
+  assert.ok(toMidi(song).includes(Buffer.from([0xe1, 0, 80])) && toMidi(song).includes(Buffer.from([0xb1, 10, 34])));
+});
+test('every sound name says how sure it is, and a proven one says when the game plays it', () => {
+  for (const [file, n] of Object.entries(NAMES.sounds)) {
+    assert.ok(['proven', 'estimated'].includes(n.status), file);
+    if (n.status === 'proven') assert.ok(n.when, file);
+  }
 });
