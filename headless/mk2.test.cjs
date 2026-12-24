@@ -1,0 +1,98 @@
+'use strict';
+/** The MK2 readers on made-up data; no game files are needed. */
+const test = require('node:test'), assert = require('node:assert/strict');
+const { parseStream } = require('./mk2-game.cjs');
+const { partsOf, partsAfterLoop } = require('./mk2-fighters.cjs');
+const { parseSong, playSong, toMidi } = require('./mk2-music.cjs');
+const { decodeSample } = require('./mk2-sounds.cjs');
+const { pcmWav, render, RATE } = require('./dls-synth.cjs');
+const { splitPictures } = require('./mk2-leftover.cjs');
+const { gapsOf } = require('./mk2-screens.cjs');
+const { cameraOf, cycled, stepAt } = require('./mk2-stages.cjs');
+const { groupFor } = require('./mk2-bridge-export.cjs');
+const LIB = require('./mk2-library.json'), NAMES = require('./mk2-sound-names.json');
+
+/** A reader over a list of `[value]` words of 4 bytes; values from 1000 on are pictures, `{to: n}` points at word n. */
+const readerOf = (words, fighter = 0) => {
+  const at = o => words[(o - 100) / 4], value = w => (w && typeof w === 'object' ? 100 + 4 * w.to : w);
+  return { fighter, u32: o => { const w = at(o); return w === undefined ? null : value(w); }, pointer: o => { const w = at(o); return typeof w === 'object' || w >= 1000; }, frameParts: v => (v >= 1000 ? [v] : null), u16: o => value(at(o)) & 0xffff, i16: o => value(at(o)) };
+};
+const pictures = part => part.events.filter(e => e.kind === 'frame').map(e => e.frameTargetWatcomOffset);
+
+test('a stream ends at its end mark, and the next part follows it', () => {
+  const reader = readerOf([1000, 1001, 0, 1002, 0]), parts = partsOf(reader, 100, new Set());
+  assert.deepEqual(parts.map(pictures), [[1000, 1001], [1002]]);
+  assert.deepEqual(partsOf(reader, 100, new Set([112])).map(pictures), [[1000, 1001]], 'a place that something points at starts a new stream');
+});
+test('a jump back is a loop, and what lies behind it is the ending', () => {
+  const reader = readerOf([1000, 1001, 1, { to: 0 }, 0, 1002, 0]), parts = partsOf(reader, 100, new Set());
+  assert.equal(parts[0].termination, 'LOOP');
+  assert.equal(parts[0].loopTargetWatcomOffset, 100);
+  assert.deepEqual(partsAfterLoop(reader, parts, new Set()).map(pictures), [[1002]]);
+});
+test('data that is not a stream gives null', () => assert.equal(parseStream(readerOf([77, 1000, 0]), 100), null));
+
+/** One song with the given tracks (byte lists). */
+function songFile(tracks, { ticks = 96, tempo = 120 } = {}) {
+  const starts = []; let at = 3; for (const t of tracks) { starts.push(at); at += t.length; }
+  const word = n => [n & 255, n >> 8];
+  return Buffer.from([1, ...word(at), ...tracks.flat(), ...word(at + 2), ticks, tempo, tracks.length, ...starts.flatMap(word)]);
+}
+test('a song gives notes in seconds, and a loop only when all tracks share it', () => {
+  const a = [0, 0x80, 0, 0x92, 5, 0, 0x9c, 0, 60, 100, 96, 0x99, 96, 0x98], b = [0, 0x89, 0, 0x9c, 48, 36, 90, 48, 0x90, 36, 96, 0x98];
+  const song = parseSong(songFile([a, b])), played = playSong(song);
+  assert.deepEqual(played.notes.map(n => [n.channel, n.note, n.start, n.end]), [[0, 60, 0, 0.5], [9, 36, 0.25, 0.5]]);
+  assert.deepEqual(played.loop, { start: 0, end: 1 });
+  assert.equal(playSong(parseSong(songFile([a, [0, 0x89, 48, 36, 90, 48, 0x91]]))).loop !== null, true, 'a track that just ends does not spoil the loop');
+  assert.equal(playSong(parseSong(songFile([a, [96, 0x9c, 96, 0x98]]))).loop, null);
+  const midi = toMidi(song);
+  assert.equal(midi.toString('latin1', 0, 4), 'MThd');
+  assert.deepEqual([midi.readUInt16BE(8), midi.readUInt16BE(10), midi.readUInt16BE(12)], [1, 3, 96]);
+});
+test('songs with unknown commands or left-over bytes are refused', () => {
+  assert.throws(() => parseSong(songFile([[0, 0xa5, 0, 0x91]])), /unknown music command/);
+  assert.throws(() => parseSong(songFile([[0, 0x91, 0, 0]])), /does not end/);
+});
+test('sound samples are signed in the game and unsigned in the WAV', () => {
+  const head = Buffer.alloc(32); head.writeUInt32LE(32, 0); head.writeUInt32LE(3, 4); head.writeUInt16LE(11025, 16);
+  const s = decodeSample(Buffer.concat([head, Buffer.from([0, 127, 128])]));
+  assert.deepEqual([s.rate, s.samples, ...s.wav.subarray(44, 47)], [11025, 3, 128, 255, 0]);
+  assert.throws(() => decodeSample(Buffer.alloc(40)), /not a sound file/);
+  assert.equal(pcmWav(Buffer.alloc(4), { rate: 22050, channels: 2, bits: 16 }).readUInt32LE(28), 88200);
+});
+test('the synthesizer plays a note at its pitch and stops after it', () => {
+  const n = 100, pcm = Float32Array.from({ length: n + 1 }, (_, i) => Math.sin(2 * Math.PI * i / n)), wave = { rate: RATE, pcm, length: n, sample: { unity: 60, fine: 0, gain: 0, loop: { start: 0, length: n } } };
+  const set = { instruments: [{ bank: 0, program: 0, regions: [{ low: 0, high: 127, group: 0, sample: null, wave: 0, art: null }], art: [] }], wave: () => wave };
+  const out = render(set, { notes: [{ channel: 0, note: 72, velocity: 127, start: 0, end: 0.1 }], changes: [] }, 0.2);
+  let crossings = 0; for (let i = 1; i < 0.09 * RATE; i++) if (out[2 * i - 2] < 0 && out[2 * i] >= 0) crossings++;
+  assert.ok(Math.abs(crossings - 0.09 * RATE / 50) <= 2, 'an octave up is twice as fast');
+  assert.equal(out[2 * Math.floor(0.15 * RATE)], 0);
+});
+
+const literal = v => { const b = Buffer.alloc(4 + ((v.length + 3) & ~3)); b.writeUInt32LE(v.length << 2, 0); Buffer.from(v).copy(b, 4); return b; };
+test('unlisted picture data is cut into pictures by its rows', () => {
+  const picture = (w, h) => Buffer.concat(Array.from({ length: h }, () => literal(Array(w).fill(7)))), data = Buffer.concat([picture(5, 6), picture(9, 4)]);
+  assert.deepEqual(splitPictures(data, 0, data.length).map(p => [p.width, p.height]), [[5, 6], [9, 4]]);
+});
+test('only full rectangles count as gaps of a screen', () => {
+  const w = 80, h = 50, rgba = Buffer.alloc(w * h * 4, 255), clear = (x, y) => { rgba[(y * w + x) * 4 + 3] = 0; };
+  for (let y = 5; y < 40; y++) for (let x = 3; x < 35; x++) clear(x, y);
+  for (let y = 5; y < 40; y++) for (let x = 40; x < 75; x++) if (x + y > 50) clear(x, y);
+  assert.deepEqual(gapsOf(rgba, w, h), [[3, 5, 32, 35]]);
+});
+test('layers scroll at their own speed, colours turn, and pictures keep their waits', () => {
+  assert.equal(cameraOf({ starts: [100, 40], start: 100, speed: [1, 0.5] }, 1, 121), 50);
+  const table = { colours: [0, 1, 2, 3, 4] };
+  assert.deepEqual(cycled(table, { first: 1, count: 3, ticks: 6, forward: true }, 6).colours, [0, 2, 3, 1, 4]);
+  assert.deepEqual(cycled(table, { first: 1, count: 3, ticks: 6, forward: false }, 6).colours, [0, 3, 1, 2, 4]);
+  assert.deepEqual([0, 3, 4, 9, 10].map(t => stepAt([['a', 4], ['b', 6]], t)), ['a', 'a', 'b', 'b', 'a']);
+});
+test('every fighter has a group of its own, and names are not used twice', () => {
+  const ids = LIB.fighters.map(f => f.id);
+  assert.equal(new Set(ids).size, 17);
+  for (const id of ids) assert.equal(groupFor(`mk2:${id}`, null, LIB.fighters).group.id, `mk2-${id}`);
+  assert.equal(groupFor('mk2:stage:pit', null, LIB.fighters).group.id, 'mk2-stages');
+  assert.equal(groupFor('mk2:sound:gong', 'effect', LIB.fighters).group.name, 'Sound effects');
+  const files = Object.values(NAMES.sounds).flatMap(l => Object.keys(l));
+  assert.equal(new Set(files).size, files.length);
+});

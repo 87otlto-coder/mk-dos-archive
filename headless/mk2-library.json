@@ -58,7 +58,7 @@
     "54": {"title": "Hit in the groin", "family": "Getting hit", "from": "standing", "to": "standing", "next": 0, "waits": [4, 6], "code": "0x2d744"},
     "55": {"title": "Stumble", "family": "Getting hit", "from": "standing", "to": "standing", "waits": [4], "code": "0x2ca9c"},
     "56": {"title": "Lifted while the soul is drained", "family": "Win and fatality", "from": "standing", "to": "held", "tornFrom": 1, "tornTable": "0x6dba8"},
-    "57": {"title": "Torn in half", "family": "Win and fatality", "from": "standing", "to": "gone"},
+    "57": {"title": "Torn in half", "family": "Win and fatality", "from": "standing", "to": "gone", "split": [{"parts": [0, 1, 2, 3, 4]}, {"parts": [5], "title": "Legs that are left", "object": "torn-legs", "objectName": "torn legs", "colours": "torn"}]},
     "58": {"title": "Thrown and falling", "family": "Thrown and held", "from": "air", "to": "floor", "next": 18, "waits": [4], "code": "0x2cdbe"},
     "59": {"title": "Impaled and lifted", "family": "Win and fatality", "from": "held", "to": "held", "colours": "torn"},
     "60": {"title": "Falls without a head", "family": "Win and fatality", "from": "standing", "to": "floor", "colours": "torn", "waits": [6, 7, 5], "code": "0x45282"},
