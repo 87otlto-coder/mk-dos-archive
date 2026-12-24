@@ -14,8 +14,8 @@ const range = n => Array.from({ length: n }, (_, i) => i);
 /** The game places objects in arcade coordinates and takes a quarter off both. */
 const scaled = v => v - (v >> 2);
 
-function readStage(game, index) {
-  const { u16, i16, u32, i32 } = game, at = u32(game.AT.stages + 4 * index), speeds = u32(at + 20), word = u16(at + 4), layers = [], start = i16(at + 10);
+function readStage(game, index, at = game.u32(game.AT.stages + 4 * index)) {
+  const { u16, i16, u32, i32 } = game, speeds = u32(at + 20), word = u16(at + 4), layers = [], start = i16(at + 10);
   const list = head => { const n = (LIST_ZERO - head) / 4; return Number.isInteger(n) && n >= 0 && n < 8 ? n : null; }, camera = a => (CAMERA_ZERO + 2 - a) / 4;
   let q = at + 32;
   for (let n = 0; ![0xffffffff, 0xfffffffe].includes(u32(q)); n++) {
