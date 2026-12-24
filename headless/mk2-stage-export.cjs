@@ -1,7 +1,7 @@
 'use strict';
 /** Writes the ten fighting stages of MK2 and their moving pieces as bundles: the whole stage, the starting view, a camera ride and the layers. */
 const { composedScene } = require('./mk1-stage-export.cjs');
-const { VIEW, readStage, piecesOf, sceneAt, floorPicture, cameraOf, paint, boxOf, placed, stepAt, range } = require('./mk2-stages.cjs');
+const { VIEW, readStage, piecesOf, sceneAt, floorPicture, cameraOf, paint, boxOf, pieceAt, stepAt, range } = require('./mk2-stages.cjs');
 
 const RIDE = { step: 2, pixels: 4 };            // our choice, as for MK1: 2 pixels a tick
 const START = { offsets: [0x53, 0xec], basis: 'read from the program: the routines at 0x33ec7 and 0x33f4c put the fighters 83 and 236 pixels right of the camera; the height is the floor line of the stage' };
@@ -64,7 +64,7 @@ function layersOf(game, stage, pieces, box, keep = () => true) {
     if (!keep(i)) continue;
     const c = cameraOf(stage, stage.order.find(o => o.list === p.list).camera, stage.start), at = t => { const [x, y] = p.at(t); return [x - c, y - stage.y]; }, zero = at(0), track = [[0, 0, 0]];
     for (let t = 1; t < pieces.ticks; t++) { const [x, y] = at(t), last = track.at(-1); if (x - zero[0] !== last[1] || y - zero[1] !== last[2]) track.push([t, x - zero[0], y - zero[1]]); }
-    const frames = p.frames.map(parts => { const drawn = parts.map(s => ({ picture: s, palette: game.paletteAt(s.ownPalette ?? pieces.floorColours), ...placed(s, ...zero, p.flipX), flipX: p.flipX })), b = boxOf(drawn); return { rgba: paint(drawn, b), box: b }; });
+    const frames = p.frames.map(parts => { const drawn = parts.map(s => ({ picture: s, palette: game.paletteAt(s.ownPalette ?? pieces.floorColours), ...pieceAt(p, s, ...zero), flipX: p.flipX })), b = boxOf(drawn); return { rgba: paint(drawn, b), box: b }; });
     // Steps up to the length of the scene, so that a piece starts again together with it.
     const length = p.steps.reduce((n, s) => n + s[1], 0), steps = p.steps.length > 1 ? [...Array(Math.ceil(pieces.ticks / length))].flatMap(() => p.steps) : undefined;
     if (steps) { let over = steps.reduce((n, s) => n + s[1], 0) - pieces.ticks; while (over > 0) { const s = steps.pop(); if (s[1] > over) { steps.push([s[0], s[1] - over]); over = 0; } else over -= s[1]; } }

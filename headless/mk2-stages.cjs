@@ -87,6 +87,15 @@ const BOB = (() => { const out = [0]; let v = 0x3000, y = 0, add = 0x300; while 
 const bob = t => Math.floor(BOB[t % 128]);
 
 /**
+ * Where a picture of a piece goes. The program gives the top left corner of the first picture (0x12dc5), and keeps the object point of the
+ * pictures in place when it changes them (0x41b28).
+ */
+const pieceAt = (p, s, x, y) => {
+  const first = p.frames.find(f => f.length)[0];
+  return placed(s, x + (p.flipX ? first.width - 1 - first.x : first.x), y + first.y, p.flipX);
+};
+
+/**
  * The moving pieces of a stage: { name, list, frames (each a list of parts), steps, at(t) => [x, y], ... }. Places and waits are read
  * from the set-up routine of the stage; `person` marks people, `random` what the game leaves to chance and we had to choose.
  */
@@ -98,7 +107,7 @@ function piecesOf(game, stage) {
   const cycle = (table, first, count, ticks, forward) => ({ table, first, count, ticks, forward });
   const make = (floorColours, ticks, pieces, more = {}) => {
     const colour = game.paletteAt(floorColours);
-    const placedParts = (p, t) => { const [x, y] = p.at(t); return p.frames[stepAt(p.steps, t)].map((s, i) => ({ picture: s, palette: s.ownPalette ? game.paletteAt(s.ownPalette) : colour, ...placed(s, x, y, p.flipX), flipX: p.flipX, list: p.list, depth: p.depth ?? 0, order: 1000 + i, piece: p })); };
+    const placedParts = (p, t) => { const [x, y] = p.at(t); return p.frames[stepAt(p.steps, t)].map((s, i) => ({ picture: s, palette: s.ownPalette ? game.paletteAt(s.ownPalette) : colour, ...pieceAt(p, s, x, y), flipX: p.flipX, list: p.list, depth: p.depth ?? 0, order: 1000 + i, piece: p })); };
     return { floorColours, ticks, pieces, draw: t => pieces.filter(p => !p.shown || p.shown(t)).flatMap(p => placedParts(p, t)), ...more };
   };
   switch (stage.index) {
@@ -113,7 +122,7 @@ function piecesOf(game, stage) {
     case 2: return make(0x379fc, 40, [], { cycle: cycle(0x379fc, 0x4a, 5, 8, true), about: 'Five colours turn round, one step every 8 ticks.' });
     case 3: {
       const drift = (x, speed) => t => { let v = x; for (let k = 0; k <= t; k += 2) { v += speed; if (v >= 0x220) v -= 0x120; } return v; };
-      const row = (list, name, x, y, speed) => [[0x679a0, 0, 0, false], [0x679a0, 0x60, 0, true], [0x679b0, 0xc0, 0x2c, false], [0x679b0, 0x120, 0x2c, true]].map(([o, dx, dy, flipX], i) => ({ name: `${name}-${i + 1}`, cloud: true, list, frames: one(o), steps: [[0, 1]], flipX, period: 0x240 / speed, at: t => [drift(scaled(x + dx), speed)(t), scaled(y + dy)] }));
+      const row = (list, name, x, y, speed) => [[0x679a0, 0, 0, true], [0x679a0, 0x60, 0, false], [0x679b0, 0xc0, 0x2c, false], [0x679b0, 0x120, 0x2c, true]].map(([o, dx, dy, flipX], i) => ({ name: `${name}-${i + 1}`, cloud: true, list, frames: one(o), steps: [[0, 1]], flipX, period: 0x240 / speed, at: t => [drift(scaled(x + dx), speed)(t), scaled(y + dy)] }));
       return make(0x37814, 1152, [...row(7, 'far-cloud', 0x200, 0x1b, 2), ...row(6, 'near-cloud', 0x170, 0x50, 4), { ...monk('floating-monk', 0x240, 0x63, 0x66490), list: 4 }], { about: 'Clouds pass behind the windows in two rows, 1 and 2 pixels a tick, and a monk floats up and down.' });
     }
     case 4: {
@@ -139,4 +148,4 @@ function piecesOf(game, stage) {
     default: throw new Error(`stage ${stage.index} is not a place to fight`);
   }
 }
-module.exports = { VIEW, LIST_ZERO, scaled, readStage, cameraOf, floorPicture, cycled, sceneAt, piecesOf, stepAt, bob, paint, boxOf, placed, range };
+module.exports = { VIEW, LIST_ZERO, scaled, readStage, cameraOf, floorPicture, cycled, sceneAt, piecesOf, stepAt, bob, paint, boxOf, pieceAt, range };

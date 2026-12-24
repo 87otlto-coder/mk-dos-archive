@@ -45,7 +45,7 @@ function writeScreens({ game, lib, writeBundle, classify, shown }) {
   };
   const write = ({ folder, title, box, images, palettes, note, source, status = {}, ticks = 60, extra = {} }) => {
     const entry = `mk2:screen:${folder}`;
-    writeBundle({ kind: 'pictures', object: 'Screen', entry, folder: `screen.${folder}`, title, width: box.width, height: box.height, images, ticks, anchor: [0, 0], palettes, status: { pixels: 'proven', colours: 'proven', placement: 'proven', name: 'estimated', ...status }, source: { part: 'pictures', ...source }, note, extra });
+    writeBundle({ kind: 'pictures', object: title, entry, folder: `screen.${folder}`, title: images.length > 1 ? 'Animation' : 'Picture', width: box.width, height: box.height, images, ticks, anchor: [0, 0], palettes, status: { pixels: 'proven', colours: 'proven', placement: 'proven', name: 'estimated', ...status }, source: { part: 'pictures', ...source }, note, extra });
     classify(entry, 'title', source.file ? `original file ${source.file}` : 'screen record in MK2.EXE');
   };
   for (const [key, id, title] of SCREENS) {
@@ -71,7 +71,7 @@ function writeScreens({ game, lib, writeBundle, classify, shown }) {
     note: 'The title screen of the record at 0x6a180 in MK2.EXE when its words have arrived. Pictures and places are read from the code at 0x43183. The flash of lightning that comes before it is a separate asset. The name is our reading.' });
   for (const l of [0x6738e, 0x681a0, 0x681b2]) {
     const layer = game.layer(l), box = boxOf(layer.blocks);
-    write({ folder: `unused-layer-${l.toString(16)}`, title: `Layer that no screen uses, ${layer.blocks[0].picture.file}`, box, images: [paint(layer.blocks, box)], palettes: [...new Set(layer.blocks.map(b => b.palette.name))], source: { layer: layer.name }, note: `Decoded from the layer record at 0x${l.toString(16)} in MK2.EXE. No stage or screen record names it, so the game may never show it. What it was for is unknown.` });
+    write({ folder: `unused-layer-${l.toString(16)}`, title: `Layer that no screen uses, ${layer.blocks[0].picture.file} 0x${l.toString(16)}`, box, images: [paint(layer.blocks, box)], palettes: [...new Set(layer.blocks.map(b => b.palette.name))], source: { layer: layer.name }, note: `Decoded from the layer record at 0x${l.toString(16)} in MK2.EXE. No stage or screen record names it, so the game may never show it. What it was for is unknown.` });
   }
   const fits = (id, o) => { const s = made.get(id), p = sprite(o), g = s.gaps.find(x => Math.abs(x[2] - p.width) <= 1 && Math.abs(x[3] - p.height) <= 1); if (!g) throw new Error(`no gap for picture ${o.toString(16)}`); return [o, g[0] + s.box.left, g[1] + s.box.top]; };
   filled('select', 'select-fighters', 'Select screen', range(12).map(i => [game.u32(SELECT + 8 * i), game.u16(SELECT + 8 * i + 4), game.u16(SELECT + 8 * i + 6)]), 'Pictures and places come from the list at 0x6bfd0.');

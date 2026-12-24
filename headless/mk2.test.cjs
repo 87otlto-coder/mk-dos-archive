@@ -8,7 +8,7 @@ const { decodeSample } = require('./mk2-sounds.cjs');
 const { pcmWav, render, RATE } = require('./dls-synth.cjs');
 const { splitPictures } = require('./mk2-leftover.cjs');
 const { gapsOf } = require('./mk2-screens.cjs');
-const { cameraOf, cycled, stepAt } = require('./mk2-stages.cjs');
+const { cameraOf, cycled, stepAt, pieceAt } = require('./mk2-stages.cjs');
 const { groupFor } = require('./mk2-bridge-export.cjs');
 const LIB = require('./mk2-library.json'), NAMES = require('./mk2-sound-names.json');
 
@@ -95,4 +95,9 @@ test('every fighter has a group of its own, and names are not used twice', () =>
   assert.equal(groupFor('mk2:sound:gong', 'effect', LIB.fighters).group.name, 'Sound effects');
   const files = Object.values(NAMES.sounds).flatMap(l => Object.keys(l));
   assert.equal(new Set(files).size, files.length);
+});
+test('a moving piece is placed by the corner of its first picture, and its object point then stays', () => {
+  const a = { width: 40, height: 60, x: 20, y: 30 }, b = { width: 30, height: 50, x: 12, y: 25 };
+  assert.deepEqual([a, b].map(s => pieceAt({ frames: [[], [a], [b]] }, s, 100, 10)), [{ x: 100, y: 10 }, { x: 108, y: 15 }]);
+  assert.deepEqual([a, b].map(s => pieceAt({ frames: [[a], [b]], flipX: true }, s, 100, 10)), [{ x: 100, y: 10 }, { x: 102, y: 15 }]);
 });
