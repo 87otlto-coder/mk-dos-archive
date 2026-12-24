@@ -127,7 +127,7 @@ function piecesOf(game, stage) {
     case 7: {
       const small = (name, x) => ({ name, person: true, list: 3, depth: 2, frames: range(7).map(i => [sprite(game.u32(0x664d8 + 4 * i))]), steps: range(7).map(i => [i, i === 6 ? 12 : 6]), at: parked(x + stage.starts[4], 0x85) });
       const bolt = { name: 'lightning', list: 6, frames: [[], ...pictures(0x664f8, 6)], steps: [[0, 112], ...range(2).flatMap(() => range(6).map(i => [i + 1, i === 5 ? 6 : 3]))], at: parked(0xca, 0x86) };
-      return make(0x3758c, 2688, [{ ...monk('floating-monk-1', 0x230, 0x5e, 0x664b4), list: 3 }, { ...monk('floating-monk-2', 0x318, 0x5e, 0x664b4), list: 3 }, small('walking-monk-1', 0x125), small('walking-monk-2', 0x165), bolt], { about: 'Two large monks float up and down, two small ones stand on the steps, and lightning runs through the portal every 154 ticks.' });
+      return make(0x3758c, 2688, [{ ...monk('floating-monk-1', 0x230, 0x5e, 0x664b4), list: 3 }, { ...monk('floating-monk-2', 0x318, 0x5e, 0x664b4), list: 3 }, small('walking-monk-1', 0x125), small('walking-monk-2', 0x165)], { bolt, about: 'Two large monks float up and down and two small ones stand on the steps. The program also starts a flash of lightning in the portal, but it puts it on a plane where no camera position shows it, so it is left out here.' });
     }
     case 8: {
       const prisoner = (name, table, n, x, y, wait) => ({ name, person: true, list: 0, frames: pictures(table, n), steps: [[0, wait], ...even(n, 8)], at: () => [start + x, stage.y + y] });
