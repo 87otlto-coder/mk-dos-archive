@@ -17,6 +17,7 @@ const { readStage } = require('./mk2-stages.cjs');
 const { STAGES, writeStage, actorBook } = require('./mk2-stage-export.cjs');
 const { spriteExport } = require('./mk2-sprite-export.cjs');
 const { writeScreens } = require('./mk2-screens.cjs');
+const { writeLeftovers } = require('./mk2-leftover.cjs');
 const { soundFinder, writeSounds } = require('./mk2-sounds.cjs');
 const { loadSoundSet } = require('./dls-synth.cjs');
 const LIB = require('./mk2-library.json');
@@ -72,6 +73,7 @@ function main() {
   actors.write();
   const { files } = writeScreens({ game, lib: LIB, writeBundle, classify, shown });
   sprites.writeRest();
+  const leftovers = writeLeftovers({ game, writeBundle, classify });
   const { sounds, skipped, songs } = writeSounds({ game, bundles, origin, classify, set });
   fs.writeFileSync(path.join(bundles, 'classification.json'), JSON.stringify({ schema: 1, rom_sha256: game.sha, asset_ids: 'stable', entries: classes }, null, 2));
 
@@ -79,6 +81,7 @@ function main() {
   const ranges = new Map(), add = (file, at, used) => { if (!ranges.has(file)) ranges.set(file, new Map()); ranges.get(file).set(at, used); };
   for (const o of shown) { const s = game.sprites.get(o); add(s.file, s.at, s.used); }
   for (const t of game.tiles.values()) add(t.file, t.at, t.used);
+  for (const [file, at, used] of leftovers) add(file, at, used);
   Object.keys(STAGES).map(Number).forEach(index => { for (const o of readStage(game, index).order) if (o.kind === 'floor') { const f = game.files[o.file]; add(f.name, o.at, FLOOR_WIDTH * Math.min(FLOOR_ROWS, Math.floor((f.bytes.length - o.at) / FLOOR_WIDTH))); } });
   const listed = new Set(game.files.map(f => f.name)), notRead = game.listing.filter(f => /\.gra$/i.test(f.path) && !listed.has(path.basename(f.path).toUpperCase()));
   for (const f of game.files.filter(x => /\.GRA$/.test(x.name))) files[f.name] ??= { distinct_pictures: ranges.get(f.name)?.size ?? 0, ...coverageOf(ranges.get(f.name) ?? new Map(), f.bytes) };
@@ -86,7 +89,7 @@ function main() {
   const total = k => Object.values(files).reduce((n, f) => n + f[k], 0), label = (k, v) => sequences.filter(s => s.status[k] === v).length, kinds = k => sequences.filter(s => s.kind === k).length;
   const summary = { tool: TOOL, complete: true, tool_commit: commit, game: GAME, edition: EDITION, rom_sha256: game.sha, distinct_pictures: total('distinct_pictures'), bytes_used: total('bytes_used'), file_bytes: total('file_bytes'),
     sprites_listed: game.sprites.size, sprites_shown: shown.size, bundles: sequences.length + sounds.length, assets: Object.keys(classes).length, sprite_sequences: kinds('sprites'), stage_pictures: kinds('stages'), screens: kinds('pictures'),
-    colours: { proven: label('colours', 'proven'), estimated: label('colours', 'estimated') }, colours_chosen_by_eye: byEye.size, frame_order_estimated: label('order', 'estimated'), waits_read: sequences.filter(s => s.wait_read).length, waits_guessed: Object.values(guessed).reduce((n, l) => n + l.length, 0),
+    colours: { proven: label('colours', 'proven'), estimated: label('colours', 'estimated'), unknown: label('colours', 'unknown') }, colours_chosen_by_eye: byEye.size, frame_order_estimated: label('order', 'estimated'), waits_read: sequences.filter(s => s.wait_read).length, waits_guessed: Object.values(guessed).reduce((n, l) => n + l.length, 0),
     sound_files: sounds.filter(s => !s.music).length, sounds_not_in_the_program: sounds.filter(s => !s.listed).length, songs, songs_rendered: sounds.filter(s => s.music).length, music_played_with: set?.name ?? null,
     files, waits_guessed_by: guessed, by_eye: Object.fromEntries(byEye), sequences, sounds, skipped };
   fs.writeFileSync(path.join(target, 'export_summary.json'), JSON.stringify(summary, null, 2));
@@ -113,7 +116,7 @@ Written by ${TOOL} ${s.tool_commit.slice(0, 7)}. Each picture is counted once. C
 | Sound files | ${s.sound_files}, ${s.sounds_not_in_the_program} of them not listed by the program |
 | Songs | ${s.songs}, ${s.songs_rendered} of them made audible |
 
-Colours: ${s.colours.proven} pictures or sequences proven, ${s.colours.estimated} estimated.
+Colours: ${s.colours.proven} pictures or sequences proven, ${s.colours.estimated} estimated, ${s.colours.unknown} unknown.
 
 ## Still missing or not certain
 
