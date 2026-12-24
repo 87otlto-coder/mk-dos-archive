@@ -69,6 +69,22 @@ function joinParts(parts, plan, fallback) {
   return { steps, spans, callbacks, loops: true, loopStart: spans[back].first_frame, loopIsClosed: ['x', 'y', 'flipped'].every(v => starts[back][v] === state[v]), end: state };
 }
 
+/**
+ * A move that ends after a fixed time and not with its pictures, such as a jump: every picture stays `each` ticks, a loop goes
+ * round, and the picture shown at `until` ticks is the last one.
+ */
+function playUntil(replay, { each, until }) {
+  if (replay.loops && !replay.loopIsClosed) throw new Error('a loop that moves the object cannot be written out');
+  const steps = [];
+  for (let i = 0, left = until; left > 0; i++) {
+    const more = i < replay.steps.length || replay.loops, again = replay.steps.length - replay.loopStart;
+    if (!more) { steps[steps.length - 1].ticks += left; break; }
+    const s = replay.steps[i < replay.steps.length ? i : replay.loopStart + (i - replay.loopStart) % again], ticks = Math.min(each, left);
+    steps.push({ ...s, ticks }); left -= ticks;
+  }
+  return { ...replay, steps, loops: false, loopStart: 0 };
+}
+
 /** Box of one descriptor relative to the object position. The descriptor's x,y is the object position inside the picture. */
 function placePart(part, step) {
   const left = step.x - (step.flipped ? part.width - 1 - part.x : part.x);          // GANIOF: a mirrored picture keeps its object pixel in place
@@ -156,4 +172,4 @@ function pickDwell(sites) {
 /** A sound-call word: low byte is the code, bit 31 picks the 0x100 bank. */
 const soundCode = word => (word & 0xff) | (word >>> 31 ? 0x100 : 0);
 
-module.exports = { replayStream, joinParts, placePart, composeSteps, encodePng, dwellSites, pickDwell, soundCode };
+module.exports = { playUntil, replayStream, joinParts, placePart, composeSteps, encodePng, dwellSites, pickDwell, soundCode };

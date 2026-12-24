@@ -2,30 +2,45 @@
   "about": "What belongs together, what a move is for, and what usually follows it. These are readings of the original names and pictures, so everything here is estimated unless it says otherwise. Families are labels, not a fixed list: any fighter or game may use others.",
   "families": ["Stand and move", "Punches", "Kicks", "Block and throw", "Special moves", "Getting hit", "Thrown and held", "Win and fatality"],
   "fragmentsName": "Animation fragments",
-  "states": ["standing", "ducking", "air", "floor", "held"],
+  "states": ["standing", "ducking", "air", "floor", "held", "handstand", "gone"],
   "groups": {
     "kano": {"name": "Kano", "entries": ["mk1:kano", "mk1:kano-knife", "mk1:kano-heart", "mk1:kano-severed-head", "mk1:tym-kano", "mk1:kano-fragments"], "sounds": ["0x088", "0x099", "0x08a", "0x08b"], "evidence": "Original picture and function names in MK1.EXE begin with Kano's letter or name him"},
-    "shang-tsung": {"name": "Shang Tsung", "entries": ["mk1:shang-tsung-courtyard"], "evidence": "Recognised by eye in the picture"},
+    "sonya": {"name": "Sonya Blade", "entries": ["mk1:sonya", "mk1:sonya-rings", "mk1:sonya-kiss-fire", "mk1:sonya-severed-head", "mk1:tym-sonya", "mk1:sonya-fragments"], "sounds": ["0x090", "0x092", "0x071", "0x1b0", "0x1b1", "0x1b2", "0x1b3", "0x1b4", "0x1b5", "0x1b6", "0x1b7", "0x1b8", "0x1b9", "0x1ba", "0x1bb", "0x1bc", "0x1bd", "0x1be", "0x1d5"], "evidence": "Original picture and function names in MK1.EXE begin with Sonya Blade's letters or name the fighter"},
+    "cage": {"name": "Johnny Cage", "entries": ["mk1:cage", "mk1:cage-bolt", "mk1:cage-shadow-kick", "mk1:cage-severed-head", "mk1:tym-cage", "mk1:cage-fragments"], "sounds": ["0x085", "0x084", "0x087", "0x089"], "evidence": "Original picture and function names in MK1.EXE begin with Johnny Cage's letters or name the fighter"},
+    "liukang": {"name": "Liu Kang", "entries": ["mk1:liukang", "mk1:liu-kang-fireball", "mk1:liukang-severed-head", "mk1:tym-liu-kang", "mk1:liukang-fragments"], "sounds": ["0x096", "0x09b", "0x08f", "0x0e0", "0x0e2", "0x0e3", "0x0e4", "0x0e5", "0x0e6"], "evidence": "Original picture and function names in MK1.EXE begin with Liu Kang's letters or name the fighter"},
+    "raiden": {"name": "Raiden", "entries": ["mk1:raiden", "mk1:raiden-lightning", "mk1:raiden-body-lightning", "mk1:raiden-severed-head", "mk1:tym-raiden", "mk1:raiden-fragments"], "sounds": ["0x095", "0x09a", "0x08c", "0x08e", "0x08d", "0x054", "0x0ef", "0x0f4", "0x0f5"], "evidence": "Original picture and function names in MK1.EXE begin with Raiden's letters or name the fighter"},
+    "scorpion": {"name": "Scorpion", "entries": ["mk1:scorpion", "mk1:scorpion-spear", "mk1:scorpion-fire", "mk1:burning-skeleton", "mk1:scorpion-severed-head", "mk1:tym-scorpion", "mk1:scorpion-fragments"], "sounds": ["0x097", "0x09d", "0x0aa", "0x070", "0x0af", "0x0cf", "0x0ee", "0x148", "0x14a", "0x1ce"], "evidence": "Original picture and function names in MK1.EXE begin with Scorpion's letters or name the fighter; most ninja pictures are shared and only recoloured"},
+    "subzero": {"name": "Sub-Zero", "entries": ["mk1:subzero", "mk1:sub-zero-ice", "mk1:subzero-severed-head", "mk1:subzero-fragments"], "sounds": ["0x098", "0x07c"], "evidence": "Original picture and function names in MK1.EXE begin with Sub-Zero's letters or name the fighter; most ninja pictures are shared and only recoloured"},
+    "reptile": {"name": "Reptile", "entries": ["mk1:reptile", "mk1:reptile-severed-head", "mk1:reptile-fragments"], "evidence": "The shared ninja pictures in the green colour table of MK1.EXE"},
+    "goro": {"name": "Goro", "entries": ["mk1:goro", "mk1:goro-fireball", "mk1:goro-fragments"], "sounds": ["0x191", "0x192", "0x193", "0x194", "0x195", "0x197", "0x198", "0x0a5"], "evidence": "Original picture and function names in MK1.EXE begin with Goro's letters or name the fighter"},
+    "shang-tsung": {"name": "Shang Tsung", "entries": ["mk1:shangtsung", "mk1:shang-tsung-skull", "mk1:shang-tsung-throne", "mk1:shang-tsung-courtyard", "mk1:shang-tsung-throne-room", "mk1:shangtsung-fragments"], "sounds": ["0x0b3", "0x0ff", "0x14b"], "evidence": "Recognised by eye in the pictures; the program calls him the emperor"},
     "stage-people": {"name": "Stage people", "entries": ["mk1:monks", "mk1:courtyard-monks-front-row", "mk1:courtyard-monks-back-row", "mk1:courtyard-guard"], "evidence": "Scenery of ARENA_MOD and the monk tables of MULTI_PLANE in MK1.EXE; that they are people is seen by eye"},
-    "stages": {"name": "Stages", "entries": ["mk1:stage:arena", "mk1:stage:arena-empty", "mk1:courtyard-scenery"], "evidence": "Built from ARENA_MOD in MK1.EXE"},
-    "sounds": {"name": "Sounds", "entries": [], "sounds": ["0x038", "0x03b", "0x03c", "0x03d", "0x03e", "0x03f", "0x093", "0x0c0", "0x0c1", "0x0c7", "0x0c8", "0x0c9", "0x0f0", "0x13c", "0x140", "0x144"], "evidence": "Played by the routines of Kano's moves or by the Courtyard crowd in MK1.EXE; other fighters may share them"}
+    "stages": {"name": "Stages", "entries": ["mk1:stage:arena", "mk1:stage:arena-empty", "mk1:stage:pillar", "mk1:stage:statue", "mk1:stage:pit", "mk1:stage:cave", "mk1:stage:stripped", "mk1:stage:stripped-empty", "mk1:courtyard-scenery", "mk1:throne-room-scenery", "mk1:torches", "mk1:clouds", "mk1:moon", "mk1:moon-silhouettes", "mk1:mountains", "mk1:statue-eyes", "mk1:unused-stage-blocks"], "evidence": "Built from the stage modules in MK1.EXE, or drawn by their set-up routines"},
+    "test-your-might": {"name": "Test Your Might", "entries": ["mk1:stage:chop", "mk1:tym-materials", "mk1:tym-meter"], "sounds": ["0x17f", "0x0b7"], "evidence": "Used by CHOP_MOD and CHOP_CHOP in MK1.EXE"},
+    "effects": {"name": "Effects", "entries": ["mk1:blood", "mk1:ripped-heads", "mk1:sparkle"], "evidence": "Shared by several fighters in MK1.EXE"},
+    "screens": {"name": "Screens and story pictures", "entries": ["mk1:stage:menu", "mk1:stage:intro", "mk1:stage:map", "mk1:stage:coinpage", "mk1:stage:movie1", "mk1:stage:hstd", "mk1:stage:initials1", "mk1:stage:initials2", "mk1:stage:end1", "mk1:stage:end2", "mk1:picture:mktitle1", "mk1:picture:acclaim", "mk1:picture:virgin", "mk1:picture:probe", "mk1:picture:legal", "mk1:picture:goro1", "mk1:picture:katt", "mk1:picture:soatt", "mk1:picture:jcatt", "mk1:picture:lkatt", "mk1:picture:rdatt", "mk1:picture:scatt", "mk1:picture:szatt", "mk1:picture:kend1", "mk1:picture:kend2", "mk1:picture:soend1", "mk1:picture:soend2", "mk1:picture:jcend1", "mk1:picture:jcend2", "mk1:picture:lkend1", "mk1:picture:lkend2", "mk1:picture:rdend1", "mk1:picture:rdend2", "mk1:picture:scend1", "mk1:picture:scend2", "mk1:picture:szend1", "mk1:picture:szend2"], "evidence": "Screen modules in MK1.EXE and picture files of their own"},
+    "text-and-meters": {"name": "Text and meters", "entries": ["mk1:energy-bars", "mk1:portraits", "mk1:announcements", "mk1:clock-numbers", "mk1:battle-numbers", "mk1:champion-ribbon", "mk1:font-large", "mk1:font-medium", "mk1:font-small"], "evidence": "Drawn over the game by MK1.EXE"},
+    "announcer": {"name": "Announcer", "entries": [], "sounds": ["0x171", "0x172", "0x173", "0x174", "0x175", "0x176", "0x177", "0x178", "0x17a", "0x17b", "0x17c", "0x17e", "0x199", "0x19a", "0x19b", "0x19c", "0x19d", "0x19e", "0x19f", "0x0a7"], "evidence": "Played when MK1.EXE shows a winner, a fighter's name or an announcement; not checked by ear"},
+    "music": {"name": "Music", "entries": [], "sounds": ["0x001", "0x002", "0x003", "0x004", "0x005", "0x006", "0x007", "0x008", "0x009", "0x00a", "0x00b", "0x00c", "0x00d", "0x00e", "0x00f", "0x010", "0x011", "0x012", "0x013", "0x014", "0x015", "0x016", "0x017", "0x018", "0x019", "0x01a", "0x01b", "0x01c", "0x01d", "0x01e", "0x01f"], "evidence": "Sound numbers 1 to 31, by their length and the routines that start them"},
+    "sounds": {"name": "Sounds", "entries": [], "restOfSounds": true, "evidence": "All other sounds; several fighters or screens may share them"}
   },
   "moves": {
     "0": {"family": "Stand and move", "from": "standing", "to": "standing", "action": "idle"},
-    "1": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "action": "walk"},
-    "3": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0},
-    "5": {"family": "Stand and move", "from": "standing", "to": "air", "next": 6},
+    "1": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "action": "walk", "travel": {"direction": "forwards", "pixels_per_tick": 2.0}},
+    "3": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "travel": {"direction": "backwards", "pixels_per_tick": 1.6}},
+    "5": {"family": "Stand and move", "from": "standing", "to": "air", "next": 6, "travel": {"direction": "upwards", "pixels_per_tick": 7.8125, "gravity": 0.390625, "height": 78, "air_ticks": 40}},
     "6": {"family": "Stand and move", "from": "air", "to": "standing", "next": 0},
     "7": {"family": "Stand and move", "from": "standing", "to": "ducking", "next": 8, "stays": true},
     "8": {"family": "Stand and move", "from": "ducking", "to": "standing", "next": 0},
-    "14": {"family": "Stand and move", "from": "standing", "to": "air", "next": 41},
-    "15": {"family": "Stand and move", "from": "standing", "to": "air", "next": 41},
+    "14": {"family": "Stand and move", "from": "standing", "to": "air", "next": 41, "travel": {"direction": "forwards", "pixels_per_tick": 3.2, "upwards": 7.8125, "gravity": 0.390625, "height": 78, "air_ticks": 40}},
+    "15": {"family": "Stand and move", "from": "standing", "to": "air", "next": 41, "travel": {"direction": "backwards", "pixels_per_tick": 3.2, "upwards": 7.8125, "gravity": 0.390625, "height": 78, "air_ticks": 40}},
     "16": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "turns": true},
     "41": {"family": "Stand and move", "from": "air", "to": "standing", "next": 0},
     "10": {"family": "Punches", "from": "ducking", "to": "standing", "next": 0},
     "17": {"family": "Punches", "from": "standing", "to": "standing", "next": 21},
     "18": {"family": "Punches", "from": "standing", "to": "standing", "next": 21},
     "19": {"family": "Punches", "from": "standing", "to": "standing", "next": 0},
+    "58": {"family": "Punches", "from": "standing", "to": "standing", "next": 0},
     "20": {"family": "Punches", "from": "standing", "to": "standing", "next": 0},
     "21": {"family": "Punches", "from": "standing", "to": "standing", "next": 0},
     "22": {"family": "Punches", "from": "standing", "to": "standing", "next": 20},
@@ -67,15 +82,44 @@
     "77": {"family": "Thrown and held", "from": "held", "to": "held"},
     "78": {"family": "Thrown and held", "from": "held", "to": "floor"},
     "80": {"family": "Thrown and held", "from": "air", "to": "floor"},
-    "64": {"family": "Win and fatality", "from": "standing", "to": "standing"},
+    "64": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true},
     "79": {"family": "Win and fatality", "from": "standing", "to": "floor"}
   },
+  "events": {
+    "30": [{"name": "Throw voice", "part": 2, "sound": "0x0c8"}, {"name": "Throw voice, release", "part": 3, "sound": "0x0c9"}],
+    "54": [{"name": "Whoosh; it comes 1 tick earlier if the kick hits", "part": 2, "sound": "0x03e"}],
+    "5": [{"name": "Jump voice", "tick": 0, "sound": "0x0c7"}],
+    "6": [{"name": "Landing", "tick": 0, "sound": "0x093"}],
+    "10": [{"name": "Uppercut whoosh", "tick": 0, "sound": "0x03e"}],
+    "14": [{"name": "Jump voice", "tick": 0, "sound": "0x0c7"}],
+    "15": [{"name": "Jump voice", "tick": 0, "sound": "0x0c7"}],
+    "19": [{"name": "Punch voice, one of two", "tick": 0, "sound": "0x0c0"}, {"name": "Whoosh, one of three", "tick": 0, "sound": "0x03b"}],
+    "28": [{"name": "Kick voice, one of two", "tick": 0, "sound": "0x0c0"}],
+    "39": [{"name": "Punch voice, one of two", "tick": 0, "sound": "0x0c0"}],
+    "40": [{"name": "Kick voice", "tick": 0, "sound": "0x0c0"}],
+    "57": [{"name": "Punch voice, one of two", "tick": 0, "sound": "0x0c0"}, {"name": "Whoosh, one of three", "tick": 0, "sound": "0x03b"}]
+  },
+  "calls": {"WHOOSH_AND_YA": {"name": "Voice, one of two, and whoosh, one of three", "sound": "0x03b"}},
   "fragments": [2, 4, 59],
   "facings": {
     "kano": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "sonya": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "cage": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "liukang": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "raiden": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "scorpion": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "subzero": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "reptile": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "goro": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "shangtsung": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
+    "sonya-rings": {"drawn": "right", "status": "proven", "basis": "the program gives it the same facing as the fighter who throws it (THROW_SNOT)"},
+    "cage-bolt": {"drawn": "right", "status": "proven", "basis": "the program gives it the same facing as the fighter who throws it (THROW_SNOT)"},
+    "liu-kang-fireball": {"drawn": "right", "status": "proven", "basis": "the program gives it the same facing as the fighter who throws it (THROW_SNOT)"},
+    "raiden-lightning": {"drawn": "right", "status": "proven", "basis": "the program gives it the same facing as the fighter who throws it (THROW_SNOT)"},
+    "sub-zero-ice": {"drawn": "right", "status": "proven", "basis": "the program gives it the same facing as the fighter who throws it (THROW_SNOT)"},
     "kano-knife": {"drawn": "right", "status": "proven", "basis": "the program gives the knife the same facing as Kano when it appears"}
   },
-  "stages": {"ARENA_MOD": {"fighterStarts": [344, 498], "basis": "starting places and floor line read from the program"}},
+  "fighterStarts": {"fromCamera": [76, 230], "basis": "read from the program: both fighters start at a fixed distance from the camera, the same in every stage, on the floor line"},
   "fighters": {
     "KANO": {
       "ground": {"offset": 112, "status": "proven", "basis": "the program puts the floor line 112 rows below the object position in every sequence (GROUND_MULTI, GROUND_PLAYER)"},
@@ -87,25 +131,167 @@
         "66": {"family": "Win and fatality", "from": "standing", "to": "standing", "next": 0}
       },
       "events": {
-        "5": [{"name": "Jump voice", "tick": 0, "sound": "0x0c7"}],
-        "6": [{"name": "Landing", "tick": 0, "sound": "0x093"}],
-        "10": [{"name": "Uppercut whoosh", "tick": 0, "sound": "0x03e"}],
-        "14": [{"name": "Jump voice", "tick": 0, "sound": "0x0c7"}],
-        "15": [{"name": "Jump voice", "tick": 0, "sound": "0x0c7"}],
-        "19": [{"name": "Punch voice, one of two", "tick": 0, "sound": "0x0c0"}, {"name": "Whoosh, one of three", "tick": 0, "sound": "0x03b"}],
-        "28": [{"name": "Kick voice, one of two", "tick": 0, "sound": "0x0c0"}],
-        "30": [{"name": "Throw voice", "tick": 12, "sound": "0x0c8"}, {"name": "Throw release", "tick": 28, "sound": "0x0c9"}],
         "33": [{"name": "Knife appears on Kano's own position", "part": 2, "sound": "0x088"}, {"name": "Knife leaves the hand at 7.2 pixels a tick", "tick": 15}],
-        "37": [{"name": "Voice and whoosh", "tick": 9, "sound": "0x03b"}],
-        "38": [{"name": "Voice and whoosh", "tick": 6, "sound": "0x03b"}],
-        "39": [{"name": "Punch voice, one of two", "tick": 0, "sound": "0x0c0"}],
-        "40": [{"name": "Kick voice", "tick": 0, "sound": "0x0c0"}],
         "43": [{"name": "Rolling ball starts", "tick": 0, "sound": "0x08b"}],
-        "54": [{"name": "Whoosh", "tick": 9, "sound": "0x03e"}],
-        "57": [{"name": "Punch voice, one of two", "tick": 0, "sound": "0x0c0"}, {"name": "Whoosh, one of three", "tick": 0, "sound": "0x03b"}],
-        "61": [{"name": "Voice and whoosh", "tick": 6, "sound": "0x03b"}],
         "64": [{"name": "Victory voice", "tick": 18, "sound": "0x13c"}],
         "66": [{"name": "Reach into the chest", "tick": 24, "sound": "0x03f"}, {"name": "Heart comes out", "tick": 88, "sound": "0x144"}]
+      }
+    },
+    "SONYA": {
+      "ground": {"offset": 109, "status": "proven", "basis": "the program puts the bottom edge of the first stance picture on the floor line and returns the fighter to that height (GROUND_MULTI, SET_GANIY, GROUND_PLAYER)"},
+      "voices": {"0x0c0": "0x1b0", "0x0c7": "0x1b7"},
+      "events": {
+        "33": [{"name": "Rings appears", "tick": 4, "sound": "0x090"}, {"name": "Rings let go; it flies at 8.0 pixels a tick", "tick": 13}],
+        "9": [{"name": "Whoosh", "tick": 6, "sound": "0x03e"}],
+        "40": [{"name": "Kick voice", "tick": 0, "sound": "0x1b1"}]
+      },
+      "moves": {
+        "30": {"family": "Block and throw", "from": "standing", "to": "floor", "next": 32, "turns": true},
+        "9": {"family": "Special moves", "from": "standing", "to": "handstand", "next": 24},
+        "24": {"family": "Special moves", "from": "handstand", "to": "standing", "next": 0},
+        "25": {"family": "Special moves", "from": "air", "to": "air", "next": 6},
+        "33": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "66": {"family": "Win and fatality", "from": "standing", "to": "standing", "next": 0}
+      }
+    },
+    "CAGE": {
+      "ground": {"offset": 112, "status": "proven", "basis": "the program puts the bottom edge of the first stance picture on the floor line and returns the fighter to that height (GROUND_MULTI, SET_GANIY, GROUND_PLAYER)"},
+      "events": {
+        "33": [{"name": "Energy bolt appears", "tick": 6, "sound": "0x085"}, {"name": "Energy bolt let go; it flies at 9.6 pixels a tick", "tick": 12}]
+      },
+      "moves": {
+        "24": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0},
+        "33": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true}
+      }
+    },
+    "LIUKANG": {
+      "ground": {"offset": 114, "status": "proven", "basis": "the program puts the bottom edge of the first stance picture on the floor line and returns the fighter to that height (GROUND_MULTI, SET_GANIY, GROUND_PLAYER)"},
+      "voices": {"0x0c0": "0x0e3"},
+      "events": {
+        "33": [{"name": "Fireball appears", "tick": 9, "sound": "0x096"}, {"name": "Fireball let go; it flies at 6.4 pixels a tick", "tick": 15}]
+      },
+      "moves": {
+        "33": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "66": {"family": "Win and fatality", "from": "standing", "to": "standing", "next": 0}
+      }
+    },
+    "RAIDEN": {
+      "ground": {"offset": 113, "status": "proven", "basis": "the program puts the bottom edge of the first stance picture on the floor line and returns the fighter to that height (GROUND_MULTI, SET_GANIY, GROUND_PLAYER)"},
+      "events": {
+        "30": [{"name": "Throw voice", "part": 2, "sound": "0x0c8"}, {"name": "Throw voice, release", "tick": 32, "sound": "0x0c9"}],
+        "33": [{"name": "Lightning appears", "tick": 2, "sound": "0x095"}, {"name": "Lightning let go; it flies at 7.2 pixels a tick", "tick": 10}],
+        "43": [{"name": "Torpedo voice, one of two; he flies at 8.0 pixels a tick", "tick": 6, "sound": "0x0f4"}],
+        "24": [{"name": "Teleport; the copy that melts plays this while he already stands behind the opponent", "tick": 0, "sound": "0x08e"}]
+      },
+      "moves": {
+        "33": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "43": {"family": "Special moves", "from": "standing", "to": "air", "next": 9, "travel": {"direction": "forwards", "pixels_per_tick": 8.0}},
+        "9": {"family": "Special moves", "from": "air", "to": "standing", "next": 0},
+        "24": {"family": "Special moves", "from": "standing", "to": "gone", "next": 49},
+        "49": {"family": "Special moves", "from": "gone", "to": "standing", "next": 0, "turns": true},
+        "27": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true}
+      }
+    },
+    "SCORPION": {
+      "ground": {"offset": 113, "status": "proven", "basis": "the program puts the bottom edge of the first stance picture on the floor line and returns the fighter to that height (GROUND_MULTI, SET_GANIY, GROUND_PLAYER)"},
+      "events": {
+        "27": [{"name": "Spear appears; it flies at 8.0 pixels a tick", "tick": 9, "sound": "0x097"}]
+      },
+      "moves": {
+        "30": {"family": "Block and throw", "from": "standing", "to": "floor", "next": 0, "turns": true, "cuts": true},
+        "27": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "43": {"family": "Win and fatality", "from": "standing", "to": "standing", "next": 47, "stays": true},
+        "47": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true}
+      }
+    },
+    "SUBZERO": {
+      "ground": {"offset": 113, "status": "proven", "basis": "the program puts the bottom edge of the first stance picture on the floor line and returns the fighter to that height (GROUND_MULTI, SET_GANIY, GROUND_PLAYER)"},
+      "events": {
+        "33": [{"name": "Ice appears", "tick": 9, "sound": "0x098"}, {"name": "Ice let go; it flies at 8.0 pixels a tick", "tick": 15}],
+        "67": [{"name": "Slide", "tick": 0, "sound": "0x07c"}]
+      },
+      "stance": 9,
+      "fragments": [2, 4, 59, 82, 84],
+      "moves": {
+        "30": {"family": "Block and throw", "from": "standing", "to": "floor", "next": 0, "turns": true, "cuts": true},
+        "9": {"family": "Stand and move", "from": "standing", "to": "standing", "action": "idle", "first": true},
+        "81": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 9, "action": "walk", "travel": {"direction": "forwards", "pixels_per_tick": 2.0}},
+        "83": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 9, "travel": {"direction": "backwards", "pixels_per_tick": 1.6}},
+        "33": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "67": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "travel": {"direction": "forwards", "pixels_per_tick": 6.4}},
+        "63": {"family": "Win and fatality", "from": "standing", "to": "standing", "next": 64, "stays": true},
+        "64": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true}
+      }
+    },
+    "REPTILE": {
+      "ground": {"offset": 113, "status": "proven", "basis": "the program puts the bottom edge of the first stance picture on the floor line and returns the fighter to that height (GROUND_MULTI, SET_GANIY, GROUND_PLAYER)"},
+      "moves": {
+        "30": {"family": "Block and throw", "from": "standing", "to": "floor", "next": 0, "turns": true, "cuts": true}
+      }
+    },
+    "GORO": {
+      "ground": {"offset": 136, "status": "proven", "basis": "the program puts the bottom edge of the first stance picture on the floor line and returns the fighter to that height (GROUND_MULTI, SET_GANIY, GROUND_PLAYER); it moves Goro 4 pixels lower on purpose"},
+      "events": {
+        "6": [{"name": "Whoosh", "tick": 0, "sound": "0x03e"}],
+        "11": [{"name": "Whoosh", "tick": 0, "sound": "0x03e"}]
+      },
+      "ownMoves": true,
+      "fragments": [],
+      "moves": {
+        "0": {"family": "Stand and move", "from": "standing", "to": "standing", "action": "idle"},
+        "1": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "action": "walk", "travel": {"direction": "forwards", "pixels_per_tick": 2.4}},
+        "5": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0},
+        "16": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "turns": true},
+        "11": {"family": "Punches", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "6": {"family": "Punches", "from": "standing", "to": "standing", "next": 0},
+        "4": {"family": "Block and throw", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "15": {"family": "Block and throw", "from": "standing", "to": "standing", "next": 0, "turns": true},
+        "17": {"family": "Block and throw", "from": "standing", "to": "standing", "next": 0},
+        "3": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "2": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0},
+        "7": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0},
+        "8": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0},
+        "9": {"family": "Getting hit", "from": "standing", "to": "floor", "next": 10},
+        "10": {"family": "Getting hit", "from": "floor", "to": "standing", "next": 0},
+        "12": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true},
+        "14": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true}
+      }
+    },
+    "SHANGTSUNG": {
+      "ground": {"offset": 112, "status": "proven", "basis": "the program puts the bottom edge of the first stance picture on the floor line and returns the fighter to that height (GROUND_MULTI, SET_GANIY, GROUND_PLAYER)"},
+      "events": {
+        "3": [{"name": "Opening appears", "tick": 10, "sound": "0x096"}, {"name": "First skull comes out", "tick": 16}],
+        "7": [{"name": "Changes shape", "tick": 0, "sound": "0x0b3"}],
+        "8": [{"name": "Changes shape", "tick": 0, "sound": "0x0b3"}],
+        "9": [{"name": "Changes shape", "tick": 0, "sound": "0x0b3"}],
+        "10": [{"name": "Changes shape", "tick": 0, "sound": "0x0b3"}],
+        "11": [{"name": "Changes shape", "tick": 0, "sound": "0x0b3"}],
+        "12": [{"name": "Changes shape", "tick": 0, "sound": "0x0b3"}],
+        "13": [{"name": "Changes shape", "tick": 0, "sound": "0x0b3"}],
+        "14": [{"name": "Changes shape", "tick": 0, "sound": "0x0b3"}]
+      },
+      "ownMoves": true,
+      "fragments": [],
+      "moves": {
+        "0": {"family": "Stand and move", "from": "standing", "to": "standing", "action": "idle"},
+        "1": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "action": "walk"},
+        "2": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0},
+        "16": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "turns": true},
+        "3": {"family": "Special moves", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "7": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "8": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "9": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "10": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "11": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "12": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "13": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "14": {"family": "Special moves", "from": "standing", "to": "standing"},
+        "18": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0, "first": true},
+        "19": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0},
+        "20": {"family": "Getting hit", "from": "standing", "to": "standing", "next": 0},
+        "15": {"family": "Getting hit", "from": "standing", "to": "floor", "next": 17},
+        "17": {"family": "Getting hit", "from": "floor", "to": "floor"},
+        "6": {"family": "Win and fatality", "from": "standing", "to": "standing", "stays": true}
       }
     }
   }

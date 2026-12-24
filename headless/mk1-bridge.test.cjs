@@ -48,3 +48,10 @@ test('sound words pick a bank with the top bit', () => {
   assert.equal(soundCode(0x020610c0), 0xc0);
   assert.equal(soundCode(0x820c307e), 0x17e);
 });
+test('a jump lasts as long as it is in the air, whatever its pictures do', () => {
+  const { playUntil } = require('./mk1-bridge.cjs'), run = (n, loops, loopStart = 0) => playUntil({ steps: Array.from({ length: n }, (_, target) => ({ target })), loops, loopStart, loopIsClosed: true, callbacks: [] }, { each: 3, until: 10 });
+  assert.deepEqual(run(3, false).steps.map(s => [s.target, s.ticks]), [[0, 3], [1, 3], [2, 4]]);
+  assert.deepEqual(run(1, false).steps.map(s => s.ticks), [10]);
+  assert.deepEqual(run(3, true, 1).steps.map(s => [s.target, s.ticks]), [[0, 3], [1, 3], [2, 3], [1, 1]]);
+  assert.equal(run(3, true).loops, false);
+});

@@ -29,6 +29,19 @@ test('partial and unknown sequences are kept as fragments, and unclassified figh
   assert.equal(moveFacts({ fighter: 'BOB', slots: [1], ticks: 4, steps: steps(1) }, facts), null);
   assert.throws(() => moveFacts({ fighter: 'ANN', slots: [1], ticks: 3, steps: steps(1), replay: { spans: [{ first_frame: 0 }] } }, facts), /no part 2/);
 });
+test('a fighter can have an own voice, an own rest slot and an own slot list', () => {
+  const shared = { ...facts, events: { 1: [{ name: 'Voice', tick: 0, sound: '0x01' }] } }, fighters = own => ({ ...shared, fighters: { ANN: { moves: {}, ...own } } });
+  const run = own => moveFacts({ fighter: 'ANN', slots: [1], ticks: 3, steps: steps(2), folderOf: s => `ann.${s}` }, fighters(own));
+  assert.equal(run({}).events[0].sound_code, 1);
+  assert.equal(run({ voices: { '0x01': '0x02' } }).events[0].sound_code, 2);
+  assert.deepEqual([run({}).move.next, run({ stance: 9 }).move.next], ['ann.0', 'ann.9']);
+  assert.deepEqual([run({ ownMoves: true }).fragment, run({ ownMoves: true }).events.length], [true, 0]);
+  assert.equal(groupOf('mk1:sound:any', 99999).name, 'Sounds');
+});
+test('a known call gets its name and sound, and an event never points past the last picture', () => {
+  const m = moveFacts({ fighter: 'ANN', slots: [0], ticks: 2, steps: steps(3), replay: { callbacks: [{ beforeStep: 1, symbol: 'YELL' }, { beforeStep: 3, symbol: null }] } }, { ...facts, calls: { YELL: { name: 'Voice', sound: '0x0b' } } });
+  assert.deepEqual(m.events.map(e => [e.name, e.step, e.tick, e.sound_code]), [['Voice', 1, 2, 11], ['Game calls an unnamed routine', 2, 6, undefined]]);
+});
 test('ground contact is the lowest visible row from the object position', () => {
   const frame = row => { const b = Buffer.alloc(2 * 4 * 4); if (row !== null) b[(row * 2 + 1) * 4 + 3] = 255; return b; };
   assert.deepEqual(groundOf({ width: 2, height: 4, anchor: [0, 1], frames: [frame(3), frame(0), frame(null)] }), [3, 0, null]);
@@ -41,6 +54,8 @@ test('lists follow the groups, with animation fragments last, and the walk and r
   assert.equal(orderOf('mk1:kano'), 0);
   assert.ok(orderOf('mk1:kano-fragments') > orderOf('mk1:stage:arena') && orderOf('sound', 0x88) < orderOf('mk1:monks'));
   assert.equal(orderOf('mk1:unlisted'), null);
+  assert.ok(orderOf('mk1:sound:b', 0x39) > orderOf('mk1:sound:a', 0x38) && orderOf('mk1:sound:c', 1, undefined, false) > 0);
+  assert.ok(orderOf('mk1:sound:c', 0x30, undefined, false) > orderOf('mk1:sound:a', 0x170) && orderOf('mk1:sound:c', null, undefined, false) < orderOf('mk1:kano-fragments'));
   assert.deepEqual([FACTS.moves[0].action, FACTS.moves[1].action, FACTS.fighters.KANO.moves[1].action], ['idle', 'walk', 'walk']);
 });
 test('the MK1 list is consistent', () => {
@@ -49,9 +64,10 @@ test('the MK1 list is consistent', () => {
   for (const family of FACTS.families) assert.ok(Object.values(FACTS.moves).filter(m => m.family === family && m.first).length < 2, `${family} opens with one move`);
   for (const [id, f] of Object.entries(FACTS.fighters)) {
     assert.ok(LIB.fighters[id]);
-    for (const m of [...Object.values(FACTS.moves), ...Object.values(f.moves)]) {
+    const rules = f.ownMoves ? f.moves : { ...FACTS.moves, ...f.moves };
+    for (const m of Object.values(rules)) {
       assert.ok(FACTS.families.includes(m.family) && FACTS.states.includes(m.from) && FACTS.states.includes(m.to), JSON.stringify(m));
-      assert.ok(m.next === undefined || FACTS.moves[m.next]?.from === m.to, `the move after ${JSON.stringify(m)} starts in another state`);
+      assert.ok(m.next === undefined || m.cuts || rules[m.next === 0 ? f.stance ?? 0 : m.next]?.from === m.to, `the move after ${JSON.stringify(m)} starts in another state`);
     }
   }
 });
