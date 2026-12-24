@@ -86,6 +86,8 @@
     "79": {"family": "Win and fatality", "from": "standing", "to": "floor"}
   },
   "events": {
+    "30": [{"name": "Throw voice", "part": 2, "sound": "0x0c8"}, {"name": "Throw voice, release", "part": 3, "sound": "0x0c9"}],
+    "54": [{"name": "Whoosh; it comes 1 tick earlier if the kick hits", "part": 2, "sound": "0x03e"}],
     "5": [{"name": "Jump voice", "tick": 0, "sound": "0x0c7"}],
     "6": [{"name": "Landing", "tick": 0, "sound": "0x093"}],
     "10": [{"name": "Uppercut whoosh", "tick": 0, "sound": "0x03e"}],
@@ -97,6 +99,7 @@
     "40": [{"name": "Kick voice", "tick": 0, "sound": "0x0c0"}],
     "57": [{"name": "Punch voice, one of two", "tick": 0, "sound": "0x0c0"}, {"name": "Whoosh, one of three", "tick": 0, "sound": "0x03b"}]
   },
+  "calls": {"WHOOSH_AND_YA": {"name": "Voice, one of two, and whoosh, one of three", "sound": "0x03b"}},
   "fragments": [2, 4, 59],
   "facings": {
     "kano": {"drawn": "right", "status": "proven", "basis": "looked at in the stance and the walk"},
@@ -128,13 +131,8 @@
         "66": {"family": "Win and fatality", "from": "standing", "to": "standing", "next": 0}
       },
       "events": {
-        "30": [{"name": "Throw voice", "tick": 12, "sound": "0x0c8"}, {"name": "Throw release", "tick": 28, "sound": "0x0c9"}],
         "33": [{"name": "Knife appears on Kano's own position", "part": 2, "sound": "0x088"}, {"name": "Knife leaves the hand at 7.2 pixels a tick", "tick": 15}],
-        "37": [{"name": "Voice and whoosh", "tick": 9, "sound": "0x03b"}],
-        "38": [{"name": "Voice and whoosh", "tick": 6, "sound": "0x03b"}],
         "43": [{"name": "Rolling ball starts", "tick": 0, "sound": "0x08b"}],
-        "54": [{"name": "Whoosh", "tick": 9, "sound": "0x03e"}],
-        "61": [{"name": "Voice and whoosh", "tick": 6, "sound": "0x03b"}],
         "64": [{"name": "Victory voice", "tick": 18, "sound": "0x13c"}],
         "66": [{"name": "Reach into the chest", "tick": 24, "sound": "0x03f"}, {"name": "Heart comes out", "tick": 88, "sound": "0x144"}]
       }
@@ -180,6 +178,7 @@
     "RAIDEN": {
       "ground": {"offset": 113, "status": "proven", "basis": "the program puts the bottom edge of the first stance picture on the floor line and returns the fighter to that height (GROUND_MULTI, SET_GANIY, GROUND_PLAYER)"},
       "events": {
+        "30": [{"name": "Throw voice", "part": 2, "sound": "0x0c8"}, {"name": "Throw voice, release", "tick": 32, "sound": "0x0c9"}],
         "33": [{"name": "Lightning appears", "tick": 2, "sound": "0x095"}, {"name": "Lightning let go; it flies at 7.2 pixels a tick", "tick": 10}],
         "43": [{"name": "Torpedo voice, one of two; he flies at 8.0 pixels a tick", "tick": 6, "sound": "0x0f4"}],
         "24": [{"name": "Teleport; the copy that melts plays this while he already stands behind the opponent", "tick": 0, "sound": "0x08e"}]

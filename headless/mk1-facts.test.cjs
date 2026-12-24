@@ -38,6 +38,10 @@ test('a fighter can have an own voice, an own rest slot and an own slot list', (
   assert.deepEqual([run({ ownMoves: true }).fragment, run({ ownMoves: true }).events.length], [true, 0]);
   assert.equal(groupOf('mk1:sound:any', 99999).name, 'Sounds');
 });
+test('a known call gets its name and sound, and an event never points past the last picture', () => {
+  const m = moveFacts({ fighter: 'ANN', slots: [0], ticks: 2, steps: steps(3), replay: { callbacks: [{ beforeStep: 1, symbol: 'YELL' }, { beforeStep: 3, symbol: null }] } }, { ...facts, calls: { YELL: { name: 'Voice', sound: '0x0b' } } });
+  assert.deepEqual(m.events.map(e => [e.name, e.step, e.tick, e.sound_code]), [['Voice', 1, 2, 11], ['Game calls an unnamed routine', 2, 6, undefined]]);
+});
 test('ground contact is the lowest visible row from the object position', () => {
   const frame = row => { const b = Buffer.alloc(2 * 4 * 4); if (row !== null) b[(row * 2 + 1) * 4 + 3] = 255; return b; };
   assert.deepEqual(groundOf({ width: 2, height: 4, anchor: [0, 1], frames: [frame(3), frame(0), frame(null)] }), [3, 0, null]);

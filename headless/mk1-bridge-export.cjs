@@ -179,7 +179,7 @@ async function main() {
   for (const id of chosen) {
     const f = LIB.fighters[id], body = { fighter: id, id: slug(id), name: f.name, category: f.category, ground: groundRule(id) }, swap = f.recolour ? f : null, groups = new Map();
     bodies.set(id, body);
-    const others = new RegExp(Object.entries(LIB.codeNames).filter(([k]) => k !== id).map(([, v]) => v).join('|'));
+    const twins = new Map(), others = new RegExp(Object.entries(LIB.codeNames).filter(([k]) => k !== id).map(([, v]) => v).join('|'));
     for (const entry of game.tables.find(t => t.symbol === f.table).entries) {
       if (f.skip?.includes(entry.index)) continue;
       const replays = entry.parts.map(p => replayStream(p)).filter(r => r.steps.some(s => game.frameParts(s.target).length));
@@ -187,10 +187,15 @@ async function main() {
       if (!replays.length) { skipped.push({ fighter: id, slot: entry.index, reason: entry.parts.length ? 'no picture in the stream' : `no animation (${entry.kind})` }); continue; }
       // Several parts are one move: the code plays a part, waits for a hit, a button or the landing, and plays on.
       const usable = entry.parts.filter(p => replayStream(p).steps.some(s => game.frameParts(s.target).length)), many = usable.length > 1;
-      const plan = LIB.joins[`${id}:${entry.index}`] ?? (f.ownMoves ? undefined : LIB.joins[entry.index]) ?? {};
+      // A slot without readings of its own takes those of an earlier slot that holds the same streams.
+      const read = i => LIB.joins[`${id}:${i}`] ?? (f.ownMoves ? undefined : LIB.joins[i]), content = JSON.stringify(entry.parts.map(p => p.start));
+      if (!twins.has(content)) twins.set(content, []);
+      twins.get(content).push(entry.index);
+      const twin = !entry.parts.length ? undefined : twins.get(content).find(i => read(i) || LIB.slotWaits[id]?.[i]), source = read(entry.index) || LIB.slotWaits[id]?.[entry.index] ? entry.index : twin;
+      const plan = read(source) ?? {};
       const near = pickDwell((dwell[entry.index] ?? []).filter(s => !s.near || !others.test(s.near)));
       // A wait traced for this slot wins; the second number is for the part that repeats.
-      const traced = many ? null : LIB.slotWaits[id]?.[entry.index], replay = many ? joinParts(usable, plan, near ?? DEFAULT_DWELL) : replays[0];
+      const traced = many ? null : LIB.slotWaits[id]?.[source], replay = many ? joinParts(usable, plan, near ?? DEFAULT_DWELL) : replays[0];
       const steps = replay.steps.map((s, i) => ({ ...s, parts: game.frameParts(s.target), ...(traced ? { ticks: traced.length > 1 && i >= replay.loopStart ? traced[1] : traced[0] } : {}) }));
       const key = JSON.stringify([steps.map(s => [s.parts, s.x, s.y, s.flipped, s.held, s.ticks]), replay.loops, replay.loopStart, replay.callbacks]);
       if (groups.has(key)) groups.get(key).slots.push(entry.index); else groups.set(key, { slots: [entry.index], plan: many ? plan : null, steps, replay });
