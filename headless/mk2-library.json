@@ -415,6 +415,7 @@
     {"at": "0x7c4f0", "count": 58, "title": "Large letters", "colour": 38}
   ],
   "extraStreams": ["0x6e6ec"],
+  "pictureColours": {"0x77808": "0x36cc4", "0x77814": "0x36cc4"},
   "pictures": {
     "0x6c9d0": "Kung Lao, ending, wide picture",
     "0x6c9e0": "Liu Kang, ending, wide picture",

@@ -123,6 +123,7 @@ function spriteExport({ game, lib, writeBundle, classify, shown, soundOf = () =>
     const own = pictures.map(o => game.sprites.get(o).ownPalette).find(Boolean), file = fileOf(pictures[0]), f = fighterOf(file), most = common.get(`${file}.GRA`);
     if (forced) return forced;
     if (own) return colour(own, 'attached');
+    if (lib.pictureColours[hex(pictures[0])]) return colour(Number(lib.pictureColours[hex(pictures[0])]), 'file');
     if (f >= 0) return { ...fighterColours(f), basis: 'fighter' };
     if (lib.effects[file]?.fighter !== undefined) return colour(fighterColours(lib.effects[file].fighter).at, 'guess');
     if (lib.effects[file]?.colours) return colour(Number(lib.effects[file].colours), lib.effects[file].basis ?? 'guess');
