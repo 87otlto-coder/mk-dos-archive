@@ -1,0 +1,90 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict');
+const { readContainer, readFighter, unpackPicture } = require('./mk3-files.cjs');
+const { OFFSETS, readIff, readMovie, readRecord, readRuns, recordOffsets } = require('./mk3-data.cjs');
+
+const u16 = (...v) => { const b = Buffer.alloc(2 * v.length); v.forEach((x, i) => b.writeInt16LE((x << 16) >> 16, 2 * i)); return b; };
+const u32 = (...v) => { const b = Buffer.alloc(4 * v.length); v.forEach((x, i) => b.writeUInt32LE(x >>> 0, 4 * i)); return b; };
+const be32 = v => { const b = Buffer.alloc(4); b.writeUInt32BE(v); return b; };
+const label = (s, n) => Buffer.from(s.padEnd(n, '\0'), 'latin1');
+
+/** An MFIL file from [tag, name, data]. */
+function container(list) {
+  const parts = [], entries = [];
+  let at = 12;
+  const chunk = (tag, name, data) => {
+    const sum = data.reduce((n, v) => n + v, 0), size = data.length;
+    parts.push(label(tag, 4), u16(0), label(name, 10), u32(size, size, 0, sum), data);
+    entries.push(Buffer.concat([label(tag, 4), u16(0), label(name, 10), u32(at, size, 0, sum)]));
+    at += 32 + size;
+  };
+  for (const c of list) chunk(...c);
+  const directory = at;
+  chunk('CDIR', '', Buffer.concat(entries));
+  return Buffer.concat([label('MFIL', 4), u16(list.length, 0), u32(directory), ...parts]);
+}
+/** Packs bits, highest bit of each little-endian dword first. */
+function bits(text) {
+  const s = text.replace(/ /g, ''), out = Buffer.alloc(4 * Math.ceil(s.length / 32));
+  [...s].forEach((c, i) => { if (c === '1') out[(i >> 5) * 4 + 3 - ((i & 31) >> 3)] |= 128 >> (i & 7); });
+  return out;
+}
+// one row: skip 1, two colours 5 and 6 (the second as "one more"), then the end of the row
+const PICTURE = bits('0 00001 10 0010 00101 1 0 1  0 00000 0');
+
+test('a container is checked against its directory and checksums', () => {
+  const file = container([['ATHD', 'A', Buffer.from([1, 2])]]);
+  assert.deepEqual(readContainer(file).chunks.map(c => [c.tag, c.name, c.size]), [['ATHD', 'A', 2]]);
+  const bad = Buffer.from(file);
+  bad[44] += 1;
+  assert.throws(() => readContainer(bad), /checksum/);
+});
+test('a packed picture gives colours and transparent pixels', () => {
+  const p = unpackPicture({ data: PICTURE, plain: 6, width: 4, height: 1, type: 0 });
+  assert.deepEqual([...p.indices], [0, 5, 6, 0]);
+  assert.deepEqual([...p.opaqueMask], [0, 1, 1, 0]);
+  assert.throws(() => unpackPicture({ data: PICTURE, plain: 6, width: 2, height: 1, type: 0 }), /too wide/);
+});
+test('a fighter file links its table to pictures', () => {
+  const header = Buffer.concat([u16(4, 1, -3, -9), u32(0, 6, 0, 0, 1, PICTURE.length), u16(0, 1)]);
+  const words = u32(4, 0, 0), kinds = Buffer.from([1, 2, 0]);
+  const f = readFighter(container([['FHDS', 'FrmHdrs0', header], ['FDAT', 'FrDt0000', PICTURE],
+    ['ATAB', 'Anitab1', words], ['ATAB', 'Anitab2', words], ['ATYP', 'Atabtyp2', kinds]]));
+  assert.deepEqual(f.table, [{ kind: 'pointer', value: 4 }, { kind: 'frame', value: 0 }, { kind: 'number', value: 0 }]);
+  assert.deepEqual([f.frames[0].x, f.frames[0].y], [-3, -9]);
+});
+
+test('record offsets end at the size of the file', () => {
+  const image = Buffer.alloc(OFFSETS + 12);
+  u32(0, 5, 9).copy(image, OFFSETS);
+  assert.deepEqual(recordOffsets(image, 9), [0, 5, 9]);
+  assert.throws(() => recordOffsets(image, 7), /does not fit/);
+});
+const iff = (type, head, body) => {
+  const chunk = (name, data) => Buffer.concat([label(name, 4), be32(data.length), data, Buffer.alloc(data.length & 1)]);
+  const inner = Buffer.concat([label(type, 4), chunk('BMHD', head), chunk('CMAP', Buffer.from([0, 0, 0, 9, 8, 7])), chunk('BODY', body)]);
+  return Buffer.concat([label('FORM', 4), be32(inner.length), inner]);
+};
+const bmhd = (w, h, planes, packed) => { const b = Buffer.alloc(20); b.writeUInt16BE(w, 0); b.writeUInt16BE(h, 2); b[8] = planes; b[10] = packed; return b; };
+test('IFF pictures: bytes without row padding, planes in whole bytes', () => {
+  const p = readIff(iff('PBM ', bmhd(3, 2, 8, 1), Buffer.from([254, 1, 2, 4, 5, 6])));
+  assert.deepEqual([...p.indices], [1, 1, 1, 4, 5, 6]);
+  assert.deepEqual([...p.palette.subarray(3, 6)], [9, 8, 7]);
+  const q = readIff(iff('ILBM', bmhd(3, 1, 2, 0), Buffer.from([0b10100000, 0b01100000])));
+  assert.deepEqual([...q.indices], [1, 2, 3]);
+});
+test('run pictures start each row at its first opaque column', () => {
+  const runs = Buffer.concat([u16(1), Buffer.from([7]), u16(-1, 1), Buffer.from([8]), u16(0)]);
+  const data = Buffer.concat([u16(5, 2), Buffer.alloc(16), u32(runs.length), Buffer.alloc(768), runs, u32(-1, 1), u32(0, 0)]);
+  const p = readRecord(data);
+  assert.equal(p.kind, 'runs');
+  assert.deepEqual([...p.indices], [0, 0, 0, 0, 0, 0, 7, 0, 8, 0]);
+  assert.equal(readRuns(data).used, runs.length);
+});
+test('a movie repeats earlier bytes and changes only its window', () => {
+  const block = Buffer.from([0x40 | 0x3e, 3, 4, 0x80 | 0x7f, 1, 0, 0x20, 0]);       // 3 4, three bytes from 2 back, the last byte
+  const data = Buffer.concat([u16(1, 3, 2), Buffer.alloc(768), u16(0), u16(0), u32(6), Buffer.from([1, 1, 1, 1, 1, 1]), u16(3), u32(1, 3, block.length), block]);
+  const m = readMovie(data);
+  assert.equal(m.frames.length, 1);
+  assert.deepEqual([...m.closing], [1, 4, 3, 1, 1, 1]);
+});
