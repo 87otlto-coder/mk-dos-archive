@@ -10,7 +10,7 @@ npm run export:mk1 -- --game "F:\Dev\MKEXT\FIXTURES\mk1\mk1" --out "F:\Dev\ROMMA
 
 `--fighter KANO` writes only that fighter's own sequences. The game folder is only read. The output holds game art: the
 command refuses a folder inside a Git checkout, and replaces an older export of its own only with `--replace`.
-`--grouped` writes only the assets that already have a group (the Kano and Courtyard pilot).
+`--grouped` writes only the assets that have a group. That is everything in MK1 now.
 `COVERAGE.md` in the output says what the export covers and what is missing.
 
 | File | What it does |
@@ -24,9 +24,9 @@ command refuses a folder inside a Git checkout, and replaces an older export of 
 | `headless/mk1-facts.cjs` | puts those readings and the measured facts beside each sequence |
 | `headless/mk1-bridge-export.cjs` | writes the bundles and the coverage report |
 
-## Groups, moves and places (pilot: Kano and the Courtyard)
+## Groups, moves and places
 
-Only Kano and the Courtyard have these facts so far. Each fact has its own label, so a proven position is not mixed up with an
+All ten fighters, the stages and the sounds have these facts. Each fact has its own label, so a proven position is not mixed up with an
 estimated purpose.
 
 - **Groups.** `classification.json` gives each entry a `group`. A group says what belongs together; `category` still says what it is.
@@ -39,10 +39,16 @@ estimated purpose.
   time follows from the waits and was not compared with a running game (`time_status: estimated`).
 - **`extra.facing`:** the side the pictures were drawn facing. There is one set of pictures; the other side is their mirror image.
 - **`extra.position`:** kept apart from facing and travel. The frame `anchor` is the game's object position. `placement_offset` goes
-  from there to the floor line (Kano: 112 rows, in every sequence). `ground_contact` is the lowest visible row of each frame.
+  from there to the floor line (Kano: 112 rows; from 109 for Sonya to 136 for Goro, the same in every sequence of a fighter). `ground_contact` is the lowest visible row of each frame.
   `moves_object_by` is what the animation itself adds to the position. Walking speed is in `extra.move.travel`.
 - **Stage people** have `extra.homes`: where they stand in the full-width picture, and their place in the drawing order.
   The empty Courtyard is our arrangement (`arrangement: authored`); every piece left in it stands where the game has it.
+- **Goro and Shang Tsung** have slot lists of their own (`ownMoves`), so the shared move rules do not touch them. Goro has no backward
+  walk. Shang Tsung glides, and has no fixed speed.
+- **Reptile** has no pictures of his own: he is the shared ninja in green, so his library entry holds only the shared moves.
+- **People in the other stages.** Only the Courtyard and the Throne Room have living people. The empty Throne Room shows the wall
+  through the throne, as the game has no picture of its seat. The statues in the Warrior Shrine, the bodies in The Pit and the
+  Buddha and guards at the Palace Gates are scenery; taking out the last two would leave holes, so they stay.
 - **Walking backwards** is its own sequence (slot 3): same facing, 1.6 pixels a tick against 2.0 forwards.
 
 ## What is proven

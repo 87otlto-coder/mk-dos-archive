@@ -76,7 +76,11 @@ function piecesOf(game, setup) {
       // EMPEROR_CLAP: once a fighter has won the round he claps, 5 ticks a picture, until the stage goes away.
       const body = o => game.frameParts(o).map((q, i) => part(sprite(q), 0x22e, 0x2a, { list: 4, depth: 1, order: i, palette: game.palette('YANG_P') })), claps = range(4).map(i => game.u32(0x12822 + 4 * i));
       const actors = (items, view) => { const own = items.filter(i => i.list === 4 && i.palette.name === 'YANG_P'); return [{ name: 'shang-tsung', items: own, frames: [own, ...claps.map(o => body(o).map(view))], steps: [[0, IDLE], ...range(14).flatMap(() => range(4).map(k => [k + 1, 5]))] }]; };
-      return { ticks: 8, step: 8, loops: false, living: { ticks: { whole: IDLE + 280 }, speeds: [], actors, about: CLAPS('Shang Tsung claps') }, draw: (t, stage, camera) => {
+      return { ticks: 8, step: 8, loops: false, living: { ticks: { whole: IDLE + 280 }, speeds: [], actors, about: CLAPS('Shang Tsung claps'),
+        emptyNote: 'The throne has no seat in the data, because he always sits in front of it; the golden ball and the wall show through there.',
+        people: [{ layer: 'shang-tsung', id: 'shang-tsung-throne-room', object: 'Shang Tsung in the Throne Room', palettes: ['YANG_P'], sequences: [
+          { title: 'Sits', note: 'His head turns after the camera; this is how he looks when a fight starts. The other head positions are in "Shang Tsung on the throne".' },
+          { title: 'Claps when a fighter wins', pictures: [1, 5], ticks: 5, note: 'Four pictures of the routine EMPEROR_CLAP, which runs once a fighter has won the round, until the stage goes away.' }] }] }, draw: (t, stage, camera) => {
         const turn = camera <= 0xa9 ? 3 : Math.min(6, Math.floor(Math.abs(0x24d - camera) / 60));
         return game.frameParts(game.u32(0x1283a + 4 * turn)).map((o, i) => part(sprite(o), 0x22e, 0x2a, { list: 4, depth: 1, order: i, palette: game.palette('YANG_P') }));
       } };
