@@ -54,6 +54,8 @@ test('lists follow the groups, with animation fragments last, and the walk and r
   assert.equal(orderOf('mk1:kano'), 0);
   assert.ok(orderOf('mk1:kano-fragments') > orderOf('mk1:stage:arena') && orderOf('sound', 0x88) < orderOf('mk1:monks'));
   assert.equal(orderOf('mk1:unlisted'), null);
+  assert.ok(orderOf('mk1:sound:b', 0x39) > orderOf('mk1:sound:a', 0x38) && orderOf('mk1:sound:c', 1, undefined, false) > 0);
+  assert.ok(orderOf('mk1:sound:c', 0x30, undefined, false) > orderOf('mk1:sound:a', 0x170) && orderOf('mk1:sound:c', null, undefined, false) < orderOf('mk1:kano-fragments'));
   assert.deepEqual([FACTS.moves[0].action, FACTS.moves[1].action, FACTS.fighters.KANO.moves[1].action], ['idle', 'walk', 'walk']);
 });
 test('the MK1 list is consistent', () => {

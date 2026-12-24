@@ -52,6 +52,7 @@ function writeStage({ game, module, writeBundle, classify }) {
     note: `Built from ${module} in MK1.EXE the way the game does: sky colour, layers, scroll speeds and moving pieces are read from the game data and program. ${note}${pieces.note ? ` ${pieces.note}` : ''} It was not compared with a running game. The stage name is our reading.`,
     extra: { sky: stage.sky, camera: { start: stage.start, left: stage.left, right: stage.right, y: stage.y }, floor: stage.floor, scroll_speed: stage.layers.map(l => ({ layer: l.name, speed: stage.speed[l.list] })), ...extra } });
 
+  const fighterPlaces = box => ({ fighter_places: FACTS.fighterStarts.fromCamera.map((x, i) => ({ who: `Player ${i + 1}`, position: [x - box.left, stage.floor - stage.y - box.top], facing: i ? 'left' : 'right', status: 'proven', basis: FACTS.fighterStarts.basis })) });
   const lively = (part, text, box, note, extra) => {
     const ticks = pieces.living.ticks[part], items = sceneAt(game, stage, pieces, 0, stage.start), view = Object.assign(i => ({ ...i, x: i.x - cameraOf(stage, i.list, stage.start), y: i.y - stage.y }), { stage }), made = livingScene(items, pieces.living, ticks, box, stage.sky, view);
     if (!pieces.living.speeds.length && !made.first.equals(paint(items, { ...box, sky: stage.sky }))) throw new Error(`${module}: the separate pieces do not add up to the stage`);
@@ -67,8 +68,7 @@ function writeStage({ game, module, writeBundle, classify }) {
     const actors = pieces.living.actors(items, Object.assign(i => i, { stage })), rank = new Map([...new Set(items.map(i => actors.find(a => a.items.includes(i))?.name ?? `list-${i.list}`))].map((n, i) => [n, i]));
     const place = (own, name) => ({ stage: home, position: [own.left - box.left + Math.round(own.width / 2), own.top - box.top + own.height], order: rank.get(name), of: rank.size, status: 'proven', basis: `read from ${from}: the place in the full-width picture as it is lined up when a fight starts, given for the middle of the bottom edge` });
     const clip = b => { const left = Math.max(b.left, box.left), top = Math.max(b.top, box.top); return { left, top, width: Math.min(b.left + b.width, box.left + box.width) - left, height: Math.min(b.top + b.height, box.top + box.height) - top }; };
-    const seen = new Map(), known = FACTS.stages[module];
-    const fighters = known ? { fighter_places: known.fighterStarts.map((x, i) => ({ who: `Player ${i + 1}`, position: [x - stage.start - box.left, stage.floor - stage.y - box.top], facing: i ? 'left' : 'right', status: 'proven', basis: known.basis })) } : {};
+    const seen = new Map(), fighters = fighterPlaces(box);
     for (const { layer: only, id, object: called, palettes: colours = ['DRAGP'], sequences = [{ title: 'Still' }] } of pieces.living.people) {
       const person = `mk1:${id}`;
       sequences.forEach(({ layer = only, title: text, pictures = [0, 1], ticks = 60, note = 'The game has one picture for it and no animation was found.', drawn }, n) => {
@@ -117,14 +117,14 @@ function writeStage({ game, module, writeBundle, classify }) {
   if (pieces.living) {
     const all = boxOf(range(0, 32, 4).flatMap(t => sceneAt(game, stage, { ...pieces, draw: (...a) => pieces.draw(...a).filter(i => i.drift === undefined) }, t, stage.start)));   // flames change height
     all.height = bottom - all.top;
-    lively('whole', 'whole stage lined up as at the start of a fight', all, `Every layer at full width, lined up as it is when a fight starts. ${EDGE}${pieces.living.speeds.length ? ' The game draws the sky only as wide as the screen; here the clouds go on over the full width.' : ''}`, { ...read, screen_at: [-all.left, -all.top] });
+    lively('whole', 'whole stage lined up as at the start of a fight', all, `Every layer at full width, lined up as it is when a fight starts. ${EDGE}${pieces.living.speeds.length ? ' The game draws the sky only as wide as the screen; here the clouds go on over the full width.' : ''}`, { ...read, screen_at: [-all.left, -all.top], ...fighterPlaces(all) });
     return;
   }
   const whole = { ticks: pieces.loops ? pieces.ticks : 1, step: pieces.step };
   const frames = range(0, whole.ticks, whole.step).map(t => sceneAt(game, stage, pieces, t, stage.start)), box = boxOf(frames.flat());
   box.height = bottom - box.top;
   write('whole', 'whole stage lined up as at the start of a fight', frames, box, whole.step, frames.length > 1 ? { enabled: true, verified: pieces.loops, start: 0 } : undefined, {},
-    'Every layer at full width, lined up as it is when a fight starts. The layers shift against each other as the camera moves. Moon and mountains belong to the screen, so they stand only where the starting screen is. ' + EDGE, { ...read, screen_at: [-box.left, -box.top] });
+    'Every layer at full width, lined up as it is when a fight starts. The layers shift against each other as the camera moves. Moon and mountains belong to the screen, so they stand only where the starting screen is. ' + EDGE, { ...read, screen_at: [-box.left, -box.top], ...fighterPlaces(box) });
 }
 
 /** Pieces that stand on their own: each with the frame table, the wait and the way of lining up that the program uses. */

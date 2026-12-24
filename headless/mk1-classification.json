@@ -28,12 +28,12 @@
     "0": {"family": "Stand and move", "from": "standing", "to": "standing", "action": "idle"},
     "1": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "action": "walk", "travel": {"direction": "forwards", "pixels_per_tick": 2.0}},
     "3": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "travel": {"direction": "backwards", "pixels_per_tick": 1.6}},
-    "5": {"family": "Stand and move", "from": "standing", "to": "air", "next": 6},
+    "5": {"family": "Stand and move", "from": "standing", "to": "air", "next": 6, "travel": {"direction": "upwards", "pixels_per_tick": 7.8125, "gravity": 0.390625, "height": 78, "air_ticks": 40}},
     "6": {"family": "Stand and move", "from": "air", "to": "standing", "next": 0},
     "7": {"family": "Stand and move", "from": "standing", "to": "ducking", "next": 8, "stays": true},
     "8": {"family": "Stand and move", "from": "ducking", "to": "standing", "next": 0},
-    "14": {"family": "Stand and move", "from": "standing", "to": "air", "next": 41},
-    "15": {"family": "Stand and move", "from": "standing", "to": "air", "next": 41},
+    "14": {"family": "Stand and move", "from": "standing", "to": "air", "next": 41, "travel": {"direction": "forwards", "pixels_per_tick": 3.2, "upwards": 7.8125, "gravity": 0.390625, "height": 78, "air_ticks": 40}},
+    "15": {"family": "Stand and move", "from": "standing", "to": "air", "next": 41, "travel": {"direction": "backwards", "pixels_per_tick": 3.2, "upwards": 7.8125, "gravity": 0.390625, "height": 78, "air_ticks": 40}},
     "16": {"family": "Stand and move", "from": "standing", "to": "standing", "next": 0, "turns": true},
     "41": {"family": "Stand and move", "from": "air", "to": "standing", "next": 0},
     "10": {"family": "Punches", "from": "ducking", "to": "standing", "next": 0},
@@ -119,7 +119,7 @@
     "sub-zero-ice": {"drawn": "right", "status": "proven", "basis": "the program gives it the same facing as the fighter who throws it (THROW_SNOT)"},
     "kano-knife": {"drawn": "right", "status": "proven", "basis": "the program gives the knife the same facing as Kano when it appears"}
   },
-  "stages": {"ARENA_MOD": {"fighterStarts": [344, 498], "basis": "starting places and floor line read from the program"}},
+  "fighterStarts": {"fromCamera": [76, 230], "basis": "read from the program: both fighters start at a fixed distance from the camera, the same in every stage, on the floor line"},
   "fighters": {
     "KANO": {
       "ground": {"offset": 112, "status": "proven", "basis": "the program puts the floor line 112 rows below the object position in every sequence (GROUND_MULTI, GROUND_PLAYER)"},

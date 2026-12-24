@@ -107,7 +107,7 @@ async function main() {
   const origin = extra => ({ tool: TOOL, tool_commit: commit, exporter: 'mk1-bridge-export', game: GAME, edition: EDITION, rom_sha256: game.sha, rom_file: 'MK1.EXE', ...extra });
   const classes = {}, titles = new Map(), sequences = [], shown = new Set(), folders = new Set();
   const wanted = (entry, code = null) => !args.grouped || groupOf(entry, code) !== null, drawnIn = new Set();
-  const classify = (entry, category, basis, code = null) => { const group = groupOf(entry, code); if (wanted(entry, code)) classes[entry] = { category, basis, confidence: 'name-table', ...(group ? { group, order: orderOf(entry, code) } : {}) }; };
+  const classify = (entry, category, basis, code = null, named = true) => { const group = groupOf(entry, code); if (wanted(entry, code)) classes[entry] = { category, basis, confidence: 'name-table', ...(group ? { group, order: orderOf(entry, code, undefined, named) } : {}) }; };
 
   /** Write one picture bundle. `images` are RGBA frames of one size. */
   const writeBundle = b => {
@@ -322,7 +322,7 @@ async function main() {
       const name = known?.[0] ?? `${music ? 'Music' : 'Sound'} ${id}`, folder = `${music ? 'music' : 'sound'}.${slug(id)}`, entry = `mk1:sound:${slug(id)}`, dir = path.join(bundles, folder);
       fs.mkdirSync(dir);
       fs.writeFileSync(path.join(dir, 'audio.wav'), wav);
-      classify(entry, music ? 'music' : 'sound-effect', known ? `original function ${known[1]} in MK1.EXE` : music ? 'sound number and length' : 'sound table in MK1.EXE', code);
+      classify(entry, music ? 'music' : 'sound-effect', known ? `original function ${known[1]} in MK1.EXE` : music ? 'sound number and length' : 'sound table in MK1.EXE', code, !!known);
       const why = known ? `The game function ${known[1]} plays it, and the English name is our reading of that function name.` : music ? 'Listed as music because of its number and length. That is estimated and was not checked by ear.' : `What it is used for is unknown, so it keeps its file name.${who.length ? ` Played by ${who.join(', ')}.` : ''}`;
       fs.writeFileSync(path.join(dir, 'sound.json'), JSON.stringify({
         schema: 'soundbundle/1', id: entry, name, label: 'raw', note: `Original file ${f.path}, copied unchanged. ${why}${code === null ? ' The game program does not list this file.' : ''}`,

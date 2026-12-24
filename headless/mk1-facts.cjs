@@ -61,9 +61,14 @@ function groupOf(entry, soundCode = null, facts = FACTS) {
   const [id, g] = found[0];
   return { id: `mk1-${id}`, name: g.name, verification: 'suggested', evidence: [`${g.evidence}.`] };
 }
-/** Place in asset lists: the order of the groups and of what they hold, with all animation fragments at the very end. */
-function orderOf(entry, soundCode = null, facts = FACTS) {
+/**
+ * Place in asset lists: the order of the groups and of what they hold, with the leftover sounds after everything that is listed
+ * and all animation fragments at the very end. `named` puts sounds with a known use before the ones that only have a number.
+ */
+function orderOf(entry, soundCode = null, facts = FACTS, named = true) {
   const all = Object.values(facts.groups).flatMap(g => [...g.entries, ...(g.sounds ?? []).map(Number)]), at = all.findIndex(x => x === entry || (soundCode !== null && x === soundCode));
-  return at < 0 ? (entry.startsWith('mk1:sound:') && Object.values(facts.groups).some(g => g.restOfSounds) ? all.length : null) : entry.endsWith('-fragments') ? all.length + 1 + at : at;
+  if (at >= 0) return (entry.endsWith('-fragments') ? all.length + 1 + at : at) * 10000;
+  if (!entry.startsWith('mk1:sound:') || !Object.values(facts.groups).some(g => g.restOfSounds)) return null;
+  return all.length * 10000 + (named ? 0 : 1000) + (soundCode ?? 999);
 }
 module.exports = { orderOf, clockOf, moveFacts, groundOf, groundRule, drawnFacing, groupOf, FACTS };
