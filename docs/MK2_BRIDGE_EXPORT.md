@@ -25,6 +25,29 @@ colours chosen by eye. The addresses belong to one MK2.EXE (SHA-256 `fa93afdc...
 
 It shares the picture, move, stage and bundle code with the MK1 export (`mk1-*.cjs`, `bundle-writer.cjs`). MK1's output is unchanged.
 
+## Groups, moves and player 2
+
+The facts have the same form as in the MK1 export (`docs/MK1_BRIDGE_EXPORT.md`), and each has its own label.
+
+- **Groups.** One for every fighter with everything that belongs to it, then the stages, the stage people, effects and screens, then the sounds
+  by kind. Sounds that are not identified keep a number and come after the named ones. `mk2:<fighter>-fragments` holds pictures and
+  sequences that no move of the fighter uses, and stands last in the group.
+- **Moves.** Family, start and end state, how it plays, the bundle that usually follows, and one first move per family. The walk and the rest
+  pose are marked. Families, states and follow-ups are our reading (estimated).
+- **Landings.** A flip and an attack in the air end in the air. The program then plays the second part of the jump (`0x204e2`, `0x40c0c`), so
+  that part is a bundle of its own (`<fighter>.006-2`) and is what follows them. A flip lasts the 40 ticks that follow from speed and gravity.
+- **Events.** `events` in the library are sounds and projectiles that the routine of a move starts, beside the ones inside the streams. That they happen is
+  read from the program. Their time follows from the waits (`time_status: estimated`). A sound that depends on a hit is left out, so some moves
+  have none. Cries depend on the voice: first player, second player, Liu Kang, or the women (`0x2f6bf`). Where the program picks one of several, the first one is named.
+- **Player 2.** When both players pick the same fighter, the second one gets other colours. Twelve fighters have such a second table (`0x6c1fc`); for Kintaro, Shao
+  Kahn, Smoke, Noob Saibot and Jade both tables are the same. Victims have second tables too: every other entry of `0x52014` for torn bodies (chosen at `0x22a49`), and
+  `0x6dbd8` for the stolen soul (chosen at `0x45fe1`). Each set is an asset of its own, `mk2:<fighter>-p2`, right behind the first, with
+  the same moves, follow-ups and facts, so nothing has to know about colours to use it. `extra.colour_variant` names the asset it belongs to. Pieces that look the same
+  for both players, such as projectiles, are written once. Fighters that Shang Tsung changes into keep their first colours. No count includes these bundles; the
+  summary lists them under `player_2_colours`. Loose pictures that no move and no table uses are written in the first colours only.
+- **Places.** Every stage has the two starting places of the program (camera + 83 and + 236 pixels) and the floor line. Five stages also come without their people:
+  the Tower, the Living Forest, The Pit II, the Portal and Kahn's Arena. The people are assets of their own with their place and drawing order.
+
 ## What is proven
 
 Run on the original files on 2026-12-24. Contact sheets of every fighter with every move, of every effect family, stage and screen were looked at.
@@ -66,5 +89,6 @@ Run on the original files on 2026-12-24. Contact sheets of every fighter with ev
 
 - `MONKS.GRA` (2,432 bytes): not named by the program, not a picture file we know. 120 bytes at the start of `CAVE.GRA`.
 - The colours of the 43 unlisted pictures; they are shown as greys.
+- Sounds that are played only when a blow lands, and the sounds of slides, are not in the events of the moves.
 - What 38 sound files that the program does not list were for.
 - When exactly the program writes which words on its screens; they are left out.

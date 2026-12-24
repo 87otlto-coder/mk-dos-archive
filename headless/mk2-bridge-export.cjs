@@ -38,13 +38,16 @@ function parseArgs(argv) {
 
 /** Group and place in lists of an asset: fighters one by one, stages, people of the stages, screens, effects, then the sounds. */
 const SOUND_GROUPS = [['announcer', 'Announcer'], ['speech', 'Speech'], ['shao-kahn', 'Shao Kahn, voice'], ['kintaro', 'Kintaro, voice'], ['voice', 'Cries of the fighters'], ['effect', 'Sound effects'], ['unknown', 'Sounds that are not identified'], ['music', 'Music']];
+/** Living people and creatures of the stages that belong to no fighter. */
+const STAGE_PEOPLE = ['floating-monk', 'portal-monk', 'bridge-fighter', 'burning-fighter', 'sonya-prisoner', 'kano-prisoner', 'arena-crowd', 'tree-face', 'tomb-birds'];
 function groupFor(entry, kind, fighters) {
   const id = entry.slice('mk2:'.length), group = (key, name, evidence, order) => ({ order, group: { id: `mk2-${key}`, name, verification: 'suggested', evidence: [`${evidence}.`] } });
   if (kind) { const n = SOUND_GROUPS.findIndex(g => g[0] === kind); return group(`sounds-${kind}`, SOUND_GROUPS[n][1], kind === 'music' ? 'music files of the game' : 'where the program plays them, and file names', 700 + n); }
   if (id.startsWith('stage:')) return group('stages', 'Stages', 'stage records in MK2.EXE', 300);
+  if (STAGE_PEOPLE.includes(id)) return group('stage-people', 'Stage people', 'stage records in MK2.EXE; that they are people is seen by eye', 310);
   if (id.startsWith('screen:')) return group('screens', 'Screens', 'screen records in MK2.EXE', 500);
   const f = fighters.findIndex(x => id === x.id || id.startsWith(`${x.id}-`));
-  if (f >= 0) return group(fighters[f].id, fighters[f].name, 'fighter tables in MK2.EXE and file names', 10 * f + (id === fighters[f].id ? 0 : id.endsWith('-fragments') ? 9 : 5));
+  if (f >= 0) return group(fighters[f].id, fighters[f].name, 'fighter tables in MK2.EXE and file names', 10 * f + (id === fighters[f].id ? 0 : id === `${fighters[f].id}-p2` ? 1 : (id.endsWith('-fragments') ? 8 : 5) + (/-p2(-|$)/.test(id) ? 1 : 0)));
   return group('effects', 'Effects, fatalities and other pictures', 'file names and pictures', 400);
 }
 
@@ -60,15 +63,17 @@ function main() {
   const origin = extra => ({ tool: TOOL, tool_commit: commit, exporter: 'mk2-bridge-export', game: GAME, edition: EDITION, rom_sha256: game.sha, rom_file: 'MK2.EXE', ...extra });
   const classify = (entry, category, basis, kind) => { classes[entry] = { category, basis, confidence: 'name-table', ...groupFor(entry, kind, LIB.fighters) }; };
   const writer = pictureWriter({ bundles, prefix: 'mk2', origin, hz: TIMER_HZ }), { sequences } = writer;
+  const variants = new Set();
   const writeBundle = b => {
     writer.writeBundle(b);
+    if (b.extra.colour_variant) { variants.add(b.folder); return; }                     // the same pictures in other colours: no part of any count
     if ((b.extra.colour_basis ?? []).some(t => t.includes('chosen by looking'))) byEye.set(b.folder, b.object);
     const s = sequences.at(-1);
     if (s.status.timing && !s.wait_read && b.kind === 'sprites') (guessed[b.object] ??= []).push(`${b.folder} ${s.title}`);
   };
 
   const sprites = spriteExport({ game, lib: LIB, writeBundle, classify, shown, soundOf: soundFinder(game) }), actors = actorBook({ writeBundle, classify, shown });
-  LIB.fighters.forEach((own, f) => sprites.writeFighter(own, f));
+  LIB.fighters.forEach((own, f) => { sprites.writeFighter(own, f); if (sprites.hasSecond(f)) sprites.writeFighter(own, f, true); });
   Object.keys(STAGES).map(Number).forEach(index => writeStage({ game, index, writeBundle, classify, actors }));
   actors.write();
   const { files } = writeScreens({ game, lib: LIB, writeBundle, classify, shown });
@@ -86,10 +91,10 @@ function main() {
   const listed = new Set(game.files.map(f => f.name)), notRead = game.listing.filter(f => /\.gra$/i.test(f.path) && !listed.has(path.basename(f.path).toUpperCase()));
   for (const f of game.files.filter(x => /\.GRA$/.test(x.name))) files[f.name] ??= { distinct_pictures: ranges.get(f.name)?.size ?? 0, ...coverageOf(ranges.get(f.name) ?? new Map(), f.bytes) };
   for (const f of notRead) files[path.basename(f.path).toUpperCase()] = { distinct_pictures: 0, bytes_used: 0, file_bytes: f.size, gaps: [{ at: 0, bytes: f.size }], not_listed: true };
-  const total = k => Object.values(files).reduce((n, f) => n + f[k], 0), label = (k, v) => sequences.filter(s => s.status[k] === v).length, kinds = k => sequences.filter(s => s.kind === k).length;
+  const total = k => Object.values(files).reduce((n, f) => n + f[k], 0), counted = sequences.filter(s => !variants.has(s.folder)), variantAssets = Object.keys(classes).filter(k => /-p2(-|$)/.test(k)).length, label = (k, v) => counted.filter(s => s.status[k] === v).length, kinds = k => counted.filter(s => s.kind === k).length;
   const summary = { tool: TOOL, complete: true, tool_commit: commit, game: GAME, edition: EDITION, rom_sha256: game.sha, distinct_pictures: total('distinct_pictures'), bytes_used: total('bytes_used'), file_bytes: total('file_bytes'),
-    sprites_listed: game.sprites.size, sprites_shown: shown.size, bundles: sequences.length + sounds.length, assets: Object.keys(classes).length, sprite_sequences: kinds('sprites'), stage_pictures: kinds('stages'), screens: kinds('pictures'),
-    colours: { proven: label('colours', 'proven'), estimated: label('colours', 'estimated'), unknown: label('colours', 'unknown') }, colours_chosen_by_eye: byEye.size, frame_order_estimated: label('order', 'estimated'), waits_read: sequences.filter(s => s.wait_read).length, waits_guessed: Object.values(guessed).reduce((n, l) => n + l.length, 0),
+    sprites_listed: game.sprites.size, sprites_shown: shown.size, bundles: counted.length + sounds.length, assets: Object.keys(classes).length - variantAssets, player_2_colours: { fighters: LIB.fighters.filter((_, f) => sprites.hasSecond(f)).length, bundles: variants.size, assets: variantAssets }, sprite_sequences: kinds('sprites'), stage_pictures: kinds('stages'), screens: kinds('pictures'),
+    colours: { proven: label('colours', 'proven'), estimated: label('colours', 'estimated'), unknown: label('colours', 'unknown') }, colours_chosen_by_eye: byEye.size, frame_order_estimated: label('order', 'estimated'), waits_read: counted.filter(s => s.wait_read).length, waits_guessed: Object.values(guessed).reduce((n, l) => n + l.length, 0),
     sound_files: sounds.filter(s => !s.music).length, sounds_not_in_the_program: sounds.filter(s => !s.listed).length, songs, songs_rendered: sounds.filter(s => s.music).length, music_played_with: set?.name ?? null,
     files, waits_guessed_by: guessed, by_eye: Object.fromEntries(byEye), sequences, sounds, skipped };
   fs.writeFileSync(path.join(target, 'export_summary.json'), JSON.stringify(summary, null, 2));
@@ -115,6 +120,8 @@ Written by ${TOOL} ${s.tool_commit.slice(0, 7)}. Each picture is counted once. C
 | Screens | ${s.screens} |
 | Sound files | ${s.sound_files}, ${s.sounds_not_in_the_program} of them not listed by the program |
 | Songs | ${s.songs}, ${s.songs_rendered} of them made audible |
+
+Player 2: ${s.player_2_colours.fighters} fighters have a second set of colours in the program. They are written as ${s.player_2_colours.assets} more assets with ${s.player_2_colours.bundles} sequences and stills. These show pictures that are already counted, so no number above includes them.
 
 Colours: ${s.colours.proven} pictures or sequences proven, ${s.colours.estimated} estimated, ${s.colours.unknown} unknown.
 

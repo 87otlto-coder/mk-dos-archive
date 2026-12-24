@@ -34,8 +34,8 @@ const known = (file, number) => {
 const HOW = { proven: 'MK2.EXE plays it at that moment', estimated: 'the name is our reading of the file name and was not checked by ear', unknown: 'what it is was not found out, so it has no name' };
 const entryOf = file => `mk2:sound:${slug(file)}`;
 
-/** Looks up a sound number of an animation stream. Numbers above 255 only occur in streams and were not worked out. */
-const soundFinder = game => { const { effects } = soundLists(game); return code => (code < 256 && effects[code] ? { name: known(effects[code], effects.indexOf(effects[code])).name, entry: entryOf(effects[code]) } : null); };
+/** Looks up a sound number. Numbers above 255 only occur in streams and were not worked out; `voicesFrom` and higher count the list of voices. */
+const soundFinder = (game, voicesFrom = 0x10000) => { const { effects, voices } = soundLists(game); return code => { const file = code >= voicesFrom ? voices[code - voicesFrom] : code < 256 ? effects[code] : null, at = effects.indexOf(file); return file ? { name: known(file, at < 0 ? undefined : at).name, entry: entryOf(file) } : null; }; };
 
 function writeSounds({ game, bundles, origin, classify, set }) {
   const { effects, voices } = soundLists(game), sounds = [], numbers = (list, name) => list.flatMap((n, i) => (n === name ? [i] : []));

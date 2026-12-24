@@ -10,6 +10,7 @@ const { splitPictures } = require('./mk2-leftover.cjs');
 const { gapsOf } = require('./mk2-screens.cjs');
 const { cameraOf, cycled, stepAt, pieceAt } = require('./mk2-stages.cjs');
 const { groupFor } = require('./mk2-bridge-export.cjs');
+const { spriteExport, timedEvents, VOICES_FROM } = require('./mk2-sprite-export.cjs');
 const { playScene } = require('./mk2-scenes.cjs'), { joinParts } = require('./mk1-bridge.cjs');
 const LIB = require('./mk2-library.json'), NAMES = require('./mk2-sound-names.json');
 
@@ -155,4 +156,31 @@ test('a floor row that is shifted goes on with the row that follows it in the fi
   const bytes = Buffer.concat([Buffer.alloc(896, 1), Buffer.alloc(896, 2)]);
   const { left, picture } = floorPicture({ files: { 0: { bytes } } }, { file: 0, at: 0, rows: 2 }, 0x120 - 0x70), at = (x, y) => picture.indices[y * picture.width + x];
   assert.deepEqual([left, picture.width, at(895, 0), at(896, 0), at(0, 1), at(1, 1)], [0, 897, 1, 2, 1, 2]);
+});
+test('an event starts with a part, before or after it, with a long wait, or at the end', () => {
+  const steps = [4, 4, 30, 5, 5].map(ticks => ({ ticks })), spans = [{ first_frame: 0 }, { first_frame: 3 }], cries = { hurt: ['0x23', '0x26', '0x29', '0x2c'] };
+  const at = (list, voice = 0) => timedEvents(list, { spans, steps, cries, voice }).map(e => [e.tick, e.sound]);
+  assert.deepEqual(at([{ name: 'a', sound: '0x00' }, { name: 'b', part: 2 }, { name: 'c', part: 2, before: 26 }, { name: 'd', part: 2, after: 3 }, { name: 'e', end: true }, { name: 'f', hold: 20 }]), [[0, '0'], [38, undefined], [12, undefined], [41, undefined], [48, undefined], [18, undefined]]);
+  assert.deepEqual([0, 1, 2, 3].map(v => at([{ name: 'cry', cry: 'hurt' }], v)[0][1]), ['35', '38', '41', '44'], 'each voice has a cry of its own');
+  assert.deepEqual(at([{ name: 'call', voice: '0x1b' }])[0][1], String(VOICES_FROM + 0x1b));
+  assert.throws(() => at([{ name: 'x', part: 3 }]), /no part 3/);
+  assert.throws(() => at([{ name: 'x', hold: 90 }]), /no wait of 90/);
+});
+test('player 2 has colours of its own only where the program has a second table', () => {
+  const AT = { coloursOne: 0x100, coloursTwo: 0x200 }, table = at => (at >= 0x200 && at < 0x300 && at !== 0x204 ? 9000 + at : at >= 0x100 && at < 0x200 ? 5000 + at : at === 0x204 ? 5000 + 0x104 : 1);
+  const s = spriteExport({ game: { AT, u32: table, sprites: new Map(), pointers: new Map() }, lib: LIB, writeBundle() {}, classify() {}, shown: new Set() });
+  assert.deepEqual([0, 1, 12].map(s.hasSecond), [true, false, false], 'the same table twice is no second set');
+  assert.equal(s.fighterColours(0, 1).at, 9000 + 0x200);
+  assert.equal(s.fighterColours(1, 1).at, s.fighterColours(1).at);
+});
+test('player 2 stands behind player 1 in the group of the fighter, and fragments come last', () => {
+  const order = ['kitana', 'kitana-p2', 'kitana-fan', 'kitana-severed-head-p2', 'kitana-fragments', 'kitana-p2-fragments'].map(id => groupFor(`mk2:${id}`, null, LIB.fighters));
+  assert.ok(order.every(o => o.group.id === 'mk2-kitana'));
+  assert.deepEqual(order.map(o => o.order), order.map(o => o.order).sort((a, b) => a - b));
+  assert.equal(groupFor('mk2:floating-monk', null, LIB.fighters).group.name, 'Stage people');
+});
+test('flips and attacks in the air are followed by the landing, and every follow-up exists', () => {
+  for (const slot of [7, 8, 29, 30, 31]) assert.equal(LIB.moves[slot].next, '6-2');
+  assert.equal(LIB.moves[6].split[1].title, 'Landing');
+  for (const m of Object.values(LIB.moves)) for (const e of m.events ?? []) assert.ok(!e.cry || LIB.cries[e.cry]);
 });
