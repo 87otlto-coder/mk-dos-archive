@@ -43,6 +43,8 @@ estimated purpose.
   `moves_object_by` is what the animation itself adds to the position. Walking speed is in `extra.move.travel`.
 - **Stage people** have `extra.homes`: where they stand in the full-width picture, and their place in the drawing order.
   The empty Courtyard is our arrangement (`arrangement: authored`); every piece left in it stands where the game has it.
+- **Jumps** last 40 ticks, the time in the air that follows from the program's speed and gravity. The pictures are written out for that
+  long, so a jump flip is not a loop. The rise is not in the pictures; `extra.move.travel` states it.
 - **Goro and Shang Tsung** have slot lists of their own (`ownMoves`), so the shared move rules do not touch them. Goro has no backward
   walk. Shang Tsung glides, and has no fixed speed.
 - **Reptile** has no pictures of his own: he is the shared ninja in green, so his library entry holds only the shared moves.

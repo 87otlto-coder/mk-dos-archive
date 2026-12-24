@@ -12,7 +12,7 @@
  */
 const crypto = require('node:crypto'), fs = require('node:fs'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { replayStream, joinParts, composeSteps, encodePng, dwellSites, pickDwell, soundCode } = require('./mk1-bridge.cjs');
+const { replayStream, joinParts, playUntil, composeSteps, encodePng, dwellSites, pickDwell, soundCode } = require('./mk1-bridge.cjs');
 const { composeBlocks, stack, literalCalls, coverageOf } = require('./mk1-formats.cjs');
 const { loadGame } = require('./mk1-game.cjs');
 const { readStage } = require('./mk1-stages.cjs');
@@ -195,7 +195,8 @@ async function main() {
       const plan = read(source) ?? {};
       const near = pickDwell((dwell[entry.index] ?? []).filter(s => !s.near || !others.test(s.near)));
       // A wait traced for this slot wins; the second number is for the part that repeats.
-      const traced = many ? null : LIB.slotWaits[id]?.[source], replay = many ? joinParts(usable, plan, near ?? DEFAULT_DWELL) : replays[0];
+      const waits = many ? null : LIB.slotWaits[id]?.[source], timed = waits?.until ? waits : null, traced = timed ? null : waits;
+      const replay = many ? joinParts(usable, plan, near ?? DEFAULT_DWELL) : timed ? playUntil(replays[0], timed) : replays[0];
       const steps = replay.steps.map((s, i) => ({ ...s, parts: game.frameParts(s.target), ...(traced ? { ticks: traced.length > 1 && i >= replay.loopStart ? traced[1] : traced[0] } : {}) }));
       const key = JSON.stringify([steps.map(s => [s.parts, s.x, s.y, s.flipped, s.held, s.ticks]), replay.loops, replay.loopStart, replay.callbacks]);
       if (groups.has(key)) groups.get(key).slots.push(entry.index); else groups.set(key, { slots: [entry.index], plan: many ? plan : null, steps, replay });
