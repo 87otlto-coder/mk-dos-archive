@@ -18,19 +18,20 @@ function layerNote(stage, name) {
 }
 
 /** The same as a ScummBucket scene (format 5) and its data files: every piece keeps its own picture and moves by itself. */
-function composedScene({ back, layers }, ticks, box) {
+function composedScene({ back, layers }, ticks, box, kind = 'mk1-stage') {
   const files = new Map(), ms = t => Math.round(t * 1000 / 60), duration = ms(ticks);
   const ref = (width, height, rgba) => { const png = encodePng(width, height, rgba), sha256 = crypto.createHash('sha256').update(png).digest('hex'); files.set(`data/${sha256}`, png); return { path: `data/${sha256}`, sha256 }; };
-  const scene = { version: 5, size: [box.width, box.height], camera: [0, 0], source: { kind: 'mk1-stage' }, palettes: {}, sequences: {}, entities: [], occlusion_masks: {}, motion: {}, duration_ms: duration, background: ref(box.width, box.height, back) };
+  const scene = { version: 5, size: [box.width, box.height], camera: [0, 0], source: { kind }, palettes: {}, sequences: {}, entities: [], occlusion_masks: {}, motion: {}, duration_ms: duration, background: ref(box.width, box.height, back) };
   const front = layers.findIndex(l => l.front), under = front < 0 ? layers.length : front;       // a new layer in ScummBucket has depth 0
   layers.forEach((l, i) => {
     const id = `foreground-${String(i).padStart(2, '0')}-${l.name}`, steps = l.steps ?? [[0, ticks]];
     let clock = 0;
     const pictures = new Map(l.frames.map(f => [f, ref(f.box.width, f.box.height, f.rgba)]));
-    scene.sequences[id] = { provenance: { kind: 'mk1-stage', piece: l.name }, frames: steps.map(([n, length]) => { const f = l.frames[n], from = clock; clock += length; return { ...pictures.get(f), offset: [f.box.left - box.left, f.box.top - box.top], duration_ms: ms(clock) - ms(from) }; }) };
+    scene.sequences[id] = { provenance: { kind, piece: l.name }, frames: steps.map(([n, length]) => { const f = l.frames[n], from = clock; clock += length; return { ...pictures.get(f), offset: [f.box.left - box.left, f.box.top - box.top], duration_ms: ms(clock) - ms(from) }; }) };
     const state = (at, visible) => ({ at_ms: at, sequence: id, position: [0, 0], depth: l.depth ?? (i < under ? i - under : i - under + 1), scale_percent: 100, phase_ms: 0, loop: true, visible, draw_order: 0 });
     scene.entities.push({ id, states: l.shown ? [state(0, false), state(ms(l.shown[0]), true), state(ms(l.shown[1]), false)] : [state(0, true)] });
     if (l.path) { const x0 = l.frames[0].box.left; scene.motion[id] = { times: [0, ...l.path.map(p => ms(p[0]))], positions: [[Math.round(l.path[0][1]) - x0, 0], ...l.path.map(p => [Math.round(p[1]) - x0, 0])] }; }
+    if (l.track) scene.motion[id] = { times: l.track.map(p => ms(p[0])), positions: l.track.map(p => [p[1], p[2]]), ...(l.jumps?.length ? { jumps: l.jumps.map(ms) } : {}) };
     if (l.period) {
       const times = [], positions = [], jumps = [];
       for (let t = 0; t < ticks - 0.5; t += l.period) { if (t) jumps.push(ms(t)); times.push(ms(t), ms(t + l.period) - 1); positions.push([l.shift, 0], [l.shift + l.gap, 0]); }
@@ -146,4 +147,4 @@ function writeStagePieces({ game, writeSteps, objectOf, next }) {
   write(single(at(0xa36, 28)), 'Look around and blink', 8, 'proven', '', { where: 'MULTI_PLANE+141' });
   write(at(0x1283a, 7).map(o => game.frameParts(o)), 'Head positions, picked by the camera', 8, 'proven', 'This is not an animation: the game picks one of these seven pictures so that he watches the fighters, and checks every 8 ticks.', { loops: false, where: 'BIGEMP_PROC' });
 }
-module.exports = { writeStage, writeStagePieces, layerNote };
+module.exports = { writeStage, writeStagePieces, layerNote, composedScene };
