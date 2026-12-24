@@ -1,0 +1,33 @@
+'use strict';
+/** The two animation tables of every MK2 fighter: which streams belong to a slot, and where one slot ends. */
+const { parseStream } = require('./mk2-game.cjs');
+
+const SLOTS = 66, FLURRIES = [19, 20];
+/**
+ * The parts of one slot. The program plays a stream up to its end mark, waits for something, and plays on behind the mark, so
+ * a part belongs to the slot when it follows an end mark and nothing else in the program points at it. A part that runs into the
+ * tail of an earlier one closes the slot: the move then repeats. `through` reads past pointed-at places, for the punches: the
+ * program counts their end marks and does not look where a part starts.
+ */
+function partsOf(reader, start, targets, through = false) {
+  const parts = [];
+  for (let at = start; parts.length < 16;) {
+    const part = parseStream(reader, at);
+    if (!part || !part.events.some(e => e.kind === 'frame')) break;
+    parts.push(part);
+    if (part.termination !== 'END' || (targets.has(part.next) && !through) || parts.some(p => p.start === part.next)) break;
+    at = part.next;
+  }
+  return parts;
+}
+
+/** `{table, slot, start, parts}` for every slot of one fighter. A table ends where its first stream begins, or at the known count. */
+function slotsOf(game, fighter, { moves = SLOTS, specials = 0 } = {}) {
+  const reader = game.readerFor(fighter), targets = new Set(game.pointers.values()), out = [];
+  for (const [table, at, count] of [['A', game.AT.moves, moves], ['B', game.AT.specials, specials]]) for (let slot = 0; slot < count; slot++) {
+    const start = game.u32(game.u32(at + 4 * fighter) + 4 * slot);
+    out.push({ table, slot, start, parts: start ? partsOf(reader, start, targets, table === 'A' && moves === SLOTS && FLURRIES.includes(slot)) : [] });
+  }
+  return out;
+}
+module.exports = { SLOTS, partsOf, slotsOf };

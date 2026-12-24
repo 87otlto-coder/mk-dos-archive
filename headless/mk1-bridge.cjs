@@ -9,27 +9,28 @@ const zlib = require('node:zlib');
  * Walk one decoded ANITAB stream the way DO_NEXT_A9_FRAME / MFRAMEW do and return the pictures it shows.
  *
  * - adjust-x / adjust-xy move the object. MULTI_ADJUST_XY negates x while the object is flipped.
- * - flip-multi toggles the flip.
+ * - flip-multi toggles the flip, flip-y (MK2 only) turns the object upside down.
  * - opcode 5 (noSleep) sets a frame and does not wait: it is visible only when nothing replaces it, i.e. as the last frame.
  *
  * `from` is where an earlier part of the same move left the object; `end` is where this one leaves it.
  */
 function replayStream(stream, from = { x: 0, y: 0, flipped: false }) {
   const steps = [], stepAtEvent = [], callbacks = [];
-  let { x, y, flipped } = from;
+  let { x, y, flipped, upsideDown } = from;
   const stateAt = [];
   stream.events.forEach((event, i) => {
     stepAtEvent[i] = steps.length;
-    stateAt[i] = { x, y, flipped };
+    stateAt[i] = { x, y, flipped, upsideDown };
     if (event.kind === 'adjust-x' || event.kind === 'adjust-xy') {
       x += flipped ? -event.x : event.x;
       y += event.y ?? 0;
     } else if (event.kind === 'flip-multi') flipped = !flipped;
+    else if (event.kind === 'flip-y') upsideDown = !upsideDown;
     else if (event.kind === 'callback') callbacks.push({ beforeStep: steps.length, symbol: event.exactCodeSymbol ?? null });
     else if (event.kind === 'frame') {
       const next = stream.events.slice(i + 1).find(e => e.kind === 'frame' || e.kind === 'end');
       if (event.noSleep && next?.kind === 'frame') return;
-      steps.push({ target: event.frameTargetWatcomOffset, x, y, flipped, held: event.noSleep });
+      steps.push({ target: event.frameTargetWatcomOffset, x, y, flipped, ...(upsideDown ? { upsideDown } : {}), held: event.noSleep });
     }
   });
   const loops = stream.termination === 'LOOP';
@@ -39,9 +40,9 @@ function replayStream(stream, from = { x: 0, y: 0, flipped: false }) {
     if (at < 0) throw new Error('loop target is not an event of its own stream');
     loopStart = stepAtEvent[at];
     const s = stateAt[at];
-    loopIsClosed = s.x === x && s.y === y && s.flipped === flipped;
+    loopIsClosed = s.x === x && s.y === y && s.flipped === flipped && !s.upsideDown === !upsideDown;
   }
-  return { steps, loops, loopStart, loopIsClosed, callbacks, end: { x, y, flipped } };
+  return { steps, loops, loopStart, loopIsClosed, callbacks, end: { x, y, flipped, ...(upsideDown ? { upsideDown } : {}) } };
 }
 
 /**
@@ -88,7 +89,8 @@ function playUntil(replay, { each, until }) {
 /** Box of one descriptor relative to the object position. The descriptor's x,y is the object position inside the picture. */
 function placePart(part, step) {
   const left = step.x - (step.flipped ? part.width - 1 - part.x : part.x);          // GANIOF: a mirrored picture keeps its object pixel in place
-  return { left, top: step.y - part.y, right: left + part.width, bottom: step.y - part.y + part.height };
+  const top = step.y - (step.upsideDown ? part.height - 1 - part.y : part.y);
+  return { left, top, right: left + part.width, bottom: top + part.height };
 }
 
 /**
@@ -100,15 +102,15 @@ function composeSteps(steps, parts) {
   const placed = steps.map(step => parts(step.target).map(part => {
     const box = placePart(part, step);
     l = Math.min(l, box.left); t = Math.min(t, box.top); r = Math.max(r, box.right); b = Math.max(b, box.bottom);
-    return { part, box, flipped: step.flipped };
+    return { part, box, flipped: step.flipped, upsideDown: step.upsideDown };
   }));
   const width = r - l, height = b - t;
   const frames = placed.map(list => {
     const rgba = Buffer.alloc(width * height * 4);
-    for (const { part, box, flipped } of list) for (let py = 0; py < part.height; py++) for (let px = 0; px < part.width; px++) {
+    for (const { part, box, flipped, upsideDown } of list) for (let py = 0; py < part.height; py++) for (let px = 0; px < part.width; px++) {
       const i = py * part.width + px;
       if (!part.opaqueMask[i]) continue;
-      const cx = box.left - l + (flipped ? part.width - 1 - px : px), o = ((box.top - t + py) * width + cx) * 4;
+      const cx = box.left - l + (flipped ? part.width - 1 - px : px), o = ((box.top - t + (upsideDown ? part.height - 1 - py : py)) * width + cx) * 4;
       const [cr, cg, cb] = part.colour(part.indices[i]);
       rgba[o] = cr; rgba[o + 1] = cg; rgba[o + 2] = cb; rgba[o + 3] = 255;
     }
