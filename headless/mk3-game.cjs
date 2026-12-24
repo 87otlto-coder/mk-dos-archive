@@ -24,7 +24,7 @@ function loadGame(folder) {
   const { image } = loadProgram(exe), u16 = o => image.readUInt16LE(o), u32 = o => image.readUInt32LE(o), data = read('DATA.MK3'), offsets = recordOffsets(image, data.length), records = new Map(), fighters = new Map();
   const record = n => { if (!records.has(n)) records.set(n, readRecord(data.subarray(offsets[n], offsets[n + 1]))); return records.get(n); };
   const file = name => {
-    if (!fighters.has(name)) { const bytes = read(`${name}.FTR`); fighters.set(name, { name, bytes, ...readFighter(bytes) }); }
+    if (!fighters.has(name)) { const bytes = read(`${name}.FTR`); const f = readFighter(bytes); fighters.set(name, { name, bytes, ...f, frames: [...f.frames, ...f.extra] }); }   // the extra pictures come last, so the numbers in the tables stay right
     return fighters.get(name);
   };
   const pixels = new Map();

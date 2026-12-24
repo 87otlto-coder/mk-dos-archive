@@ -67,6 +67,7 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
       if (own.own && slot >= 78 && slot !== 79 && !own.own.includes(slot)) return;                       // a move of another robot in the same file
       if (special?.skip) return;
       const plan = { ...(own.boss && slot > 35 && !special ? {} : pick(LIB.common, slot)), ...special };
+      if (own.boss && special && special.waits === undefined) delete plan.waits;                         // the bosses have their own moves here, so the waits of the others say nothing
       if (taken.has(at)) return;
       taken.set(at, slot);
       const title = plan.title ?? `Animation ${slot}`, morph = plan.morph ? slot - 80 : undefined;
@@ -120,11 +121,11 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
       const file = game.file(name), own = LIB.fighters.find(f => f.file === name), missing = file.frames.map((_, i) => i).filter(i => !shown.has(`${name}:${i}`)), rows = [];
       for (const n of missing) {
         const last = rows.at(-1), f = file.frames[n];
-        if (last && last.at(-1) === n - 1 && file.frames[last.at(-1)].group === f.group && file.frames[last.at(-1)].type === f.type) last.push(n); else rows.push([n]);
+        if (last && last.at(-1) === n - 1 && file.frames[last.at(-1)].group === f.group && file.frames[last.at(-1)].type === f.type && file.frames[last.at(-1)].model === f.model) last.push(n); else rows.push([n]);
       }
       const id = own ? `${own.id}-fragments` : `${name.toLowerCase()}-fragments`, neither = !own;
       for (const row of rows) write({ file, steps: row.map(main => ({ main, second: null, x: 0, y: 0, flipped: false, upsideDown: false, ticks: GUESS })), screenOf: fr => (own ? game.fighterScreen(own.n, { group: fr.group, type: fr.type }) : game.screen([game.table(0xd1748)], 334)), neither, colours: 'estimated', colourBasis: own ? 'the tables of this fighter for this kind of picture' : 'a table of the shared pictures, chosen by us',
-        order: 'estimated', waitsRead: false, object: own ? `${own.name}, animation fragments` : `${upper(name.toLowerCase())}, animation fragments`, entry: `mk3:${id}`, folder: `${id}.${String(row[0]).padStart(4, '0')}`, title: row.length > 1 ? `Pictures ${row[0]} to ${row.at(-1)}` : `Picture ${row[0]}`, category: 'effect', slots: [], note: 'No animation that we could follow shows these pictures.' });
+        order: 'estimated', waitsRead: false, object: own ? `${own.name}, animation fragments` : `${upper(name.toLowerCase())}, animation fragments`, entry: `mk3:${id}`, folder: `${id}.${String(row[0]).padStart(4, '0')}`, title: row.length > 1 ? `Pictures ${row[0]} to ${row.at(-1)}` : `Picture ${row[0]}`, category: 'effect', slots: [], note: file.frames[row[0]].model === 3 ? 'A smaller version of a picture, stored for computers with little memory.' : 'No animation that we could follow shows these pictures.' });
     }
   };
   return { writeFighter, writeStances, writeShared, writeRest, PLAYABLE, hex, range };

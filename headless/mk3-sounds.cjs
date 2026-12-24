@@ -50,7 +50,7 @@ function writeSounds({ game, gameFolder, bundles, origin, classify }) {
     fs.writeFileSync(path.join(dir, file), data);
     classify(entry, category, basis, order);
     fs.writeFileSync(path.join(dir, 'sound.json'), JSON.stringify({ schema: 'soundbundle/1', id: entry, name, label: 'decoded', note, source: origin({ catalog_entry: entry, part: 'audio', ...source }), audio: { file, sha256: sha(data), bytes: data.length, seconds: Math.round(seconds * 1000) / 1000, kind, voice: null }, loop: null, status, tags }, null, 2));
-    sounds.push({ folder, file: `${folder}/${file}`, name, seconds, kind, group: order, named: status.name });
+    sounds.push({ folder, file: `${folder}/${file}`, name, seconds, kind, group: order, named: status.name, sha: sha(data) });
   };
   const missing = [], done = new Map(), later = [];
   for (const [number, takes] of [...of].sort((a, b) => a[0] - b[0])) for (const [take, quality] of takes.entries()) {
