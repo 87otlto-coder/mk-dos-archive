@@ -78,7 +78,7 @@ Run on the original files on 2026-12-24. Contact sheets of every fighter with ev
 - **Music that can be heard is our own rendering**, not a recording: the General MIDI version of the notes, played by our synthesizer without reverb
   and chorus. The untouched files of all five versions and a standard MIDI file are in each music folder.
 - **Names.** MK2.EXE holds no developer names. All names are our reading of pictures, code and file names. Sounds were not listened to.
-  A sound is named after the moment the program plays it. 153 are proven that way and 54 estimated; the other 105 have a number and "unknown".
+  A sound is named after the moment the program plays it. 169 are proven that way and 54 estimated; the other 89 have a number and "unknown".
 - **The sides of a whole stage.** The picture is as wide as the camera can go. Far layers scroll more slowly and end inside that width, so
   they are carried on with mirrored copies of themselves. The game never shows that part; such pictures are labelled `arrangement: authored`,
   and every layer as it is in the game is a picture of its own. The Dead Pool and the Tower need nothing.
