@@ -45,7 +45,7 @@ function writeScreens({ game, writeBundle, classify, used }) {
     if (o.list || o.names) numbers.forEach((n, i) => write(id, object, `${title}, ${o.names ? NAMES[i] : i + 1}`, [n]));
     else write(id, object, title, numbers, { ...o, note: id === 'hidden-game' ? 'That these belong to a small shooting game is our reading of the pictures.' : '' });
   }
-  tables.versus.forEach((n, f) => { const r = record(n), alternate = n + 15; write('versus', 'Versus screen', `Portrait, ${NAMES[f]}`, [n]); if (alternate <= 218) write('versus', 'Versus screen', `Portrait in the second colours, ${NAMES[f]}`, [alternate]); return r; });
+  tables.versus.forEach((n, f) => { const r = record(n), alternate = n + 15; write('versus', 'Versus screen', `Portrait, ${NAMES[f]}`, [n]); if (alternate <= 218) write('versus', 'Versus screen', `Portrait, ${NAMES[f]}, player 2`, [alternate]); return r; });
   tables.figures.forEach((n, f) => write('figures', 'Full figures', NAMES[f], [n]));
   tables.stories.forEach((n, f) => write('stories', 'Story pictures', NAMES[f], [n], { note: 'The program writes the story of the fighter into the empty part; the text is left out here.' }));
   tables.endings.forEach((n, f) => write('endings', 'Ending pictures', `Ending picture ${f + 1}`, [n], { note: 'The program writes text into the empty part; it is left out here.' }));

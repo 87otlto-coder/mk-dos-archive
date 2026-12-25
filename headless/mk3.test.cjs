@@ -92,7 +92,7 @@ test('a movie repeats earlier bytes and changes only its window', () => {
 // ---- animations, stages, sounds and the page, all on made-up data ----------------------------------------------------------------------
 {
   const { slotsOf, partsOf, playParts, drawSteps } = require('./mk3-animations.cjs');
-  const { drawLayout, layout, stepsOf } = require('./mk3-stages.cjs'), { splitWaves, samplesOf, oggSeconds } = require('./mk3-sounds.cjs'), { groupFor } = require('./mk3-bridge-export.cjs');
+  const { drawLayout, layout, stepsOf } = require('./mk3-stages.cjs'), { splitWaves, samplesOf, oggSeconds } = require('./mk3-sounds.cjs'), { groupFor } = require('./mk3-bridge-export.cjs'), { clothes } = require('./mk3-game.cjs'), { checkSecondColours } = require('./mk3-sprite-export.cjs');
   const n = value => ({ kind: 'number', value }), p = entry => ({ kind: 'pointer', value: entry * 4 }), f = value => ({ kind: 'frame', value }), move = (x, y) => n(((y << 16) | (x & 0xffff)) >> 0);
 
   test('an animation table gives its starts, pieces, loop and places', () => {
@@ -139,6 +139,20 @@ test('a movie repeats earlier bytes and changes only its window', () => {
     assert.throws(() => samplesOf([{ ...chunks[0], size: 6 }, chunks[1]]), /2 samples for 3 numbers/);
     const ogg = Buffer.alloc(80); ogg.write('OggS', 0); ogg.write('\x01vorbis', 28, 'latin1'); ogg.writeUInt32LE(100, 40); ogg.write('OggS', 60); ogg.writeBigInt64LE(250n, 66);
     assert.equal(oggSeconds(ogg), 2.5);
+  });
+
+  test('the second colours go into the bank of the first ones, whatever their record says', () => {
+    const list = [{ name: 'A', bank: 0, start: 0, count: 32 }, { name: 'B', bank: 2, start: 0, count: 32 }];
+    assert.deepEqual(clothes(list, false), list[0]);
+    assert.deepEqual(clothes(list, true), { name: 'B', bank: 0, start: 0, count: 32 });
+    assert.equal(list[1].bank, 2);
+  });
+
+  test('an export stops at a second set of colours that is black or not filled', () => {
+    const first = { pixels: 1000, dark: 150, unknown: 0 };
+    assert.doesNotThrow(() => checkSecondColours('Made-up', first, { pixels: 900, dark: 200, unknown: 0 }));
+    assert.throws(() => checkSecondColours('Made-up', first, { pixels: 900, dark: 900, unknown: 0 }), /player 2: 100% of the pixels are black/);
+    assert.throws(() => checkSecondColours('Made-up', first, { pixels: 900, dark: 200, unknown: 600 }), /67% of the pixels are without a colour/);
   });
 
   test('assets are put into groups', () => {

@@ -17,6 +17,12 @@ const FIRST_NEITHER = { ...FIRST, 0: 0xe0, 1: 0xf0, 3: 0xf0, 4: 0xf8, 7: 0xe0, 9
 const AT = { lists: 0xd176c, blood: 0xd17b4, morph: 0xd17fc, victim: 0xd1834, bloodRecord: 0xd04bc };
 const hex = v => `0x${v.toString(16)}`;
 
+/**
+ * The clothes from a fighter's list: entry 0, or entry 1 for two players with the same fighter. The bank in the record (0xB0 in entry 1) is only a
+ * default: the program loads either entry into the bank of the player who wears it (0x42a00, 0x42a37). We draw everybody as player 1.
+ */
+const clothes = (list, alternate) => (alternate ? { ...list[1], bank: list[0].bank } : list[0]);
+
 function loadGame(folder) {
   const names = fs.readdirSync(folder), read = name => { const real = names.find(n => n.toUpperCase() === name.toUpperCase()); if (!real) throw new Error(`${name} is missing in ${folder}`); return fs.readFileSync(path.join(folder, real)); };
   const exe = read('MK3.EXE'), sha = crypto.createHash('sha256').update(exe).digest('hex');
@@ -52,10 +58,10 @@ function loadGame(folder) {
   const bloodOf = fighter => { const at = u32(AT.blood + 4 * fighter); return [0, 4].map(start => ({ name: `BLOOD_${at.toString(16).toUpperCase()}`, bank: 4, start: 8 + start, count: 4, at })); };
   /**
    * The colours for a picture of a fighter: main and second table, blood, and what the picture group and the animation add. `alternate`
-   * gives the clothes that the second player gets when both chose the same fighter.
+   * gives the clothes for two players with the same fighter.
    */
   const fighterScreen = (fighter, { group, type, slot, alternate, morph } = {}) => {
-    const l = listOf(fighter), loads = [{ name: 'FIXED', bank: 4, start: 0, count: 8, at: AT.bloodRecord }, l[alternate ? 1 : 0], l[3], ...bloodOf(fighter)];
+    const l = listOf(fighter), loads = [{ name: 'FIXED', bank: 4, start: 0, count: 8, at: AT.bloodRecord }, clothes(l, alternate), l[3], ...bloodOf(fighter)];
     if (group === 2) loads.push(l[4], l[5]); else if (group === 4) loads.push(l[6], l[7]); else if (group === 8) loads.push(type === 15 ? l[9] : l[10]);
     if (slot === 72 && fighter < 14 && fighter !== 12) loads.push(table(u32(AT.morph + 4 * fighter)));
     if (morph !== undefined && morph < 14 && morph !== 12) loads.push(table(u32(AT.morph + 4 * morph)));
@@ -77,4 +83,4 @@ function loadGame(folder) {
   };
   return { sha, image, u16, u32, read, names, data, offsets, record, file, unpacked, table, listOf, screen, fighterScreen, paint, AT };
 }
-module.exports = { loadGame, hex, BANKS, FIRST, FIRST_NEITHER };
+module.exports = { loadGame, clothes, hex, BANKS, FIRST, FIRST_NEITHER };

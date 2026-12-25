@@ -52,7 +52,7 @@ function groupFor(entry, kind) {
 
 function main() {
   const args = parseArgs(process.argv.slice(2)), target = checkOutput(args.out, args.game, args.replace), game = loadGame(args.game), commit = commitOf();
-  const bundles = startOutput(target), shown = new Set(), used = new Set(), classes = {}, variants = new Set(), copies = new Set(), guessed = {};
+  const bundles = startOutput(target), shown = new Set(), used = new Set(), classes = {}, variants = new Set(), copies = new Set(), guessed = {}, unfilled = [];
   const origin = extra => ({ tool: TOOL, tool_commit: commit, exporter: 'mk3-bridge-export', game: GAME, edition: EDITION, rom_sha256: game.sha, rom_file: 'MK3.EXE', ...extra });
   const classify = (entry, category, basis, kind) => { classes[entry] = { category, basis, confidence: 'name-table', ...groupFor(entry, kind) }; };
   const writer = pictureWriter({ bundles, prefix: 'mk3', origin, hz: TIMER_HZ }), { sequences } = writer;
@@ -60,6 +60,7 @@ function main() {
     writer.writeBundle(b);
     const s = sequences.at(-1);
     s.entry = b.entry;
+    if (b.extra.unfilled_pixels) unfilled.push({ folder: b.folder, pixels: b.extra.unfilled_pixels });
     if (b.extra.example) copies.add(b.folder);
     if (b.extra.colour_variant) { variants.add(b.folder); return; }                                  // the same pictures in other colours: no part of any count
     if (s.status.timing && /is a guess/.test(b.extra.timing?.basis ?? '')) { const own = b.extra.move?.fighter ?? b.object, g = guessed[own] ??= { moves: [], suffered: [], other: [] }; g[kindOfGuess(b)].push(`${b.folder} ${s.title}`); }
@@ -93,13 +94,13 @@ function main() {
   const total = k => Object.values(files).reduce((n, f) => n + f[k], 0), counted = sequences.filter(s => !variants.has(s.folder)), variantAssets = Object.keys(classes).filter(k => /-p2(-|$)/.test(k)).length, label = (k, v) => counted.filter(s => s.status[k] === v).length, kinds = k => counted.filter(s => s.kind === k).length, animated = counted.filter(s => s.status.timing).length, guessOf = k => Object.values(guessed).reduce((n, g) => n + g[k].length, 0), guesses = guessOf('moves') + guessOf('suffered') + guessOf('other');
   const summary = { tool: TOOL, complete: true, tool_commit: commit, game: GAME, edition: EDITION, rom_sha256: game.sha, distinct_pictures: keys.size + records.size, distinct_sprites: keys.size, distinct_screen_and_stage_pictures: records.size, bytes_used: total('bytes_used'), file_bytes: total('file_bytes'), records_not_used: missing, pictures_not_shown: Object.fromEntries(Object.entries(files).filter(([, f]) => f.in_an_asset < f.pictures).map(([n, f]) => [n, f.pictures - f.in_an_asset])),
     bundles: counted.length + audio.sounds.length, assets: Object.keys(classes).length - variantAssets, player_2_colours: { fighters: sprites.PLAYABLE, bundles: variants.size, assets: variantAssets }, sprite_sequences: kinds('sprites'), stage_pictures: kinds('stages'), screens: kinds('pictures'), examples: copies.size,
-    colours: { proven: label('colours', 'proven'), estimated: label('colours', 'estimated'), unknown: label('colours', 'unknown') }, frame_order: { proven: label('order', 'proven'), estimated: label('order', 'estimated'), unknown: label('order', 'unknown') }, waits_read: animated - guesses, waits_guessed: guesses, waits_guessed_moves: guessOf('moves'), waits_guessed_suffered: guessOf('suffered'), waits_guessed_other: guessOf('other'), pictures_stored: total('pictures'), whole_bytes: total('whole'), whole_used: total('whole_used'), same_pixels_other_colours: twice,
+    colours: { proven: label('colours', 'proven'), estimated: label('colours', 'estimated'), unknown: label('colours', 'unknown') }, frame_order: { proven: label('order', 'proven'), estimated: label('order', 'estimated'), unknown: label('order', 'unknown') }, waits_read: animated - guesses, waits_guessed: guesses, waits_guessed_moves: guessOf('moves'), waits_guessed_suffered: guessOf('suffered'), waits_guessed_other: guessOf('other'), pictures_with_unfilled_colours: unfilled.sort((a, b) => b.pixels - a.pixels), pictures_stored: total('pictures'), whole_bytes: total('whole'), whole_used: total('whole_used'), same_pixels_other_colours: twice,
     sound_files_smaller: audio.sounds.filter(s => s.group === 'smaller').length, sound_samples_distinct: new Set(audio.sounds.filter(s => s.kind !== 'music').map(s => s.sha)).size, sound_files: audio.sounds.filter(s => s.kind !== 'music').length, sounds_named: audio.sounds.filter(s => s.kind !== 'music' && s.named !== 'unknown').length, samples_stored: audio.stored, sounds_without_sample: audio.missing, samples_without_sound: audio.loose, music_tracks: audio.tracks, music_named: audio.sounds.filter(s => s.kind === 'music' && s.named === 'proven').length,
     files, waits_guessed_by: guessed, sequences, sounds: audio.sounds };
   fs.writeFileSync(path.join(target, 'export_summary.json'), JSON.stringify(summary, null, 2));
   fs.writeFileSync(path.join(target, 'COVERAGE.md'), coverageText(summary));
   writeViewer({ target, summary, classes });
-  console.log(JSON.stringify({ out: target, ...summary, files: undefined, waits_guessed_by: undefined, sequences: undefined, sounds: undefined }, null, 1));
+  console.log(JSON.stringify({ out: target, ...summary, files: undefined, waits_guessed_by: undefined, pictures_with_unfilled_colours: undefined, sequences: undefined, sounds: undefined }, null, 1));
 }
 
 function coverageText(s) {
@@ -128,7 +129,7 @@ Two sets in DATA.MK3 have 216 parts, and they are not the same:
 - The logo film is one record (23) with 216 pictures of the dragon logo.
 - The chained pictures are 216 separate records, for example "VS" written in fire, the ending of Shao Kahn and layers of the stages.
 
-Second colours: the program has a second set of colours for ${s.player_2_colours.fighters} fighters. They are written as ${s.player_2_colours.assets} more assets with ${s.player_2_colours.bundles} sequences and stills. These show pictures that are already counted, so no number above includes them.
+Player 2: the program has a second set of colours for ${s.player_2_colours.fighters} fighters, for two players with the same fighter. They are written as ${s.player_2_colours.assets} more assets with ${s.player_2_colours.bundles} sequences and stills. These show pictures that are already counted, so no number above includes them.
 
 Colours: ${s.colours.proven} pictures or sequences proven, ${s.colours.estimated} estimated, ${s.colours.unknown} unknown.
 Order of the pictures: ${s.frame_order.proven} proven, ${s.frame_order.estimated} estimated, ${s.frame_order.unknown} unknown (these are separate pictures).
@@ -140,6 +141,7 @@ Order of the pictures: ${s.frame_order.proven} proven, ${s.frame_order.estimated
 - Speed: ${s.waits_read} sequences use waits read from the program and ${s.waits_guessed} use a guess. Of the guesses, ${s.waits_guessed_moves} are moves of a fighter, ${s.waits_guessed_suffered} show a fighter who is hit, thrown or killed, and ${s.waits_guessed_other} are effects, single words and fragments. Where only the wait of the first part of a move was found, the same wait is used for the rest.
 - Three small chunks in each fighter file (Anitab0, Atabhdr0, Atabtyp0) hold another copy of the animation tables that is not the same as the one that we use. We did not find out what it is for.
 - ${Object.keys(s.pictures_not_shown).length || s.records_not_used.length ? `Pictures in no asset: ${JSON.stringify(s.pictures_not_shown)}, records ${s.records_not_used.join(', ')}.` : 'Every stored picture is in at least one asset.'}
+- ${s.pictures_with_unfilled_colours.length ? `Pictures with pixels for which we found no colour (black here): ${s.pictures_with_unfilled_colours.slice(0, 40).map(x => `${x.folder} (${x.pixels} pixels)`).join(', ')}${s.pictures_with_unfilled_colours.length > 40 ? ` and ${s.pictures_with_unfilled_colours.length - 40} more` : ''}.` : 'Every pixel of a fighter has a colour from the program.'}
 - Sounds were decoded but nobody has listened to them. The names come from the code that plays them.
 - The program can also play ${s.sounds_without_sample.length} sounds for which the files hold no sample: ${s.sounds_without_sample.join(', ')}.
 - The texts of the stories and endings are left out.

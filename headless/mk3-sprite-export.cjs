@@ -10,9 +10,24 @@ const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), uniq
 const pick = (list, slot) => list?.[slot] ?? Object.entries(list ?? {}).find(([k]) => { const [a, b] = k.split('-').map(Number); return b && slot >= a && slot <= b; })?.[1];
 const upper = text => text[0].toUpperCase() + text.slice(1);
 
+const CLOTHES = [0, 7, 14, 20];                                                                          // picture types that use the clothes
+/** Stops the export when a second set of colours is mostly black or not filled while the first set is fine. */
+function checkSecondColours(name, first, second) {
+  const share = (s, k) => (s.pixels ? s[k] / s.pixels : 1), percent = n => `${Math.round(n * 100)}%`;
+  for (const [k, word, limit] of [['unknown', 'without a colour', 0.01], ['dark', 'black', 0.2]]) if (share(second, k) > share(first, k) + limit)
+    throw new Error(`${name}, player 2: ${percent(share(second, k))} of the pixels are ${word}, but only ${percent(share(first, k))} in the first colours`);
+}
+
 function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
   const waitsOf = (w, f, slot) => (w === 'throw' ? LIB.throws.waits[f] ?? [] : w === 'thrown' ? LIB.throws.waits[slot - 38]?.slice(1, 2) ?? [] : w === 'stance' ? [game.u16(STANCE_WAITS + 2 * f)] : w === 'walk' ? [game.u16(WALK + 4 * f)] : w === 'back' ? [game.u16(WALK_BACK + 4 * f)] : w ?? []);
   const seenBy = new Map();                                                                            // picture key -> files, to find copies in STANCES.FTR
+  const seenColours = new Map();                                                                       // fighter and set -> pixels, black pixels and pixels without a colour
+  const measure = (key, p) => {
+    if (!seenColours.has(key)) seenColours.set(key, { pixels: 0, dark: 0, unknown: 0 });
+    const s = seenColours.get(key);
+    s.unknown += p.unknown;
+    for (let i = 0; i < p.rgba.length; i += 4) if (p.rgba[i + 3]) { s.pixels++; if (p.rgba[i] + p.rgba[i + 1] + p.rgba[i + 2] < 24) s.dark++; }
+  };
   const claim = (file, frames) => frames.forEach(n => { shown.add(`${file.name}:${n}`); const k = game.unpacked(file.frames[n]).key; if (!seenBy.has(k)) seenBy.set(k, file.name); });
   const usedBy = steps => uniq(steps.flatMap(s => [s.main, s.second]).filter(n => n !== null));
 
@@ -21,7 +36,7 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
     const names = new Set(), cache = new Map();
     let unknown = 0;
     const pictureOf = n => {
-      if (!cache.has(n)) { const s = screenOf(file.frames[n]), p = game.paint(file.frames[n], s, neither); unknown += p.unknown; s.names.forEach(x => names.add(x)); cache.set(n, p); }
+      if (!cache.has(n)) { const s = screenOf(file.frames[n]), p = game.paint(file.frames[n], s, neither); unknown += p.unknown; if (body && CLOTHES.includes(file.frames[n].type)) measure(`${fighter}${variantOf && entry.includes('-p2') ? '/2' : ''}`, p); s.names.forEach(x => names.add(x)); cache.set(n, p); }
       return cache.get(n);
     };
     const c = drawSteps(steps, pictureOf), many = steps.length > 1, sure = unknown ? 'estimated' : colours;
@@ -31,7 +46,7 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
       loop: loop && many && !separate ? { enabled: true, verified: true, start: loop.start } : undefined,
       status: { pixels: 'proven', order: separate ? 'unknown' : order, colours: sure, ...(many ? { timing: 'estimated' } : {}), placement: 'proven', name: 'estimated' }, source: { part: 'sprites', file: `${file.name}.FTR`, animations: slots, pictures: usedBy(steps) },
       note: `Decoded from ${file.name}.FTR. ${separate ? 'These are separate pictures and not an animation: the program picks one of them.' : `The frame order is ${order === 'proven' ? 'read from the animation table of the file' : 'the order in the file, because no animation shows these pictures'}.`} Colours ${sure}: ${colourBasis ?? 'the program loads these colour tables for this fighter and this kind of picture'}.${unknown ? ` ${unknown} pixels use a colour that none of these tables fills; they are black here.` : ''}${many ? ` Timing: ${basis}.` : ''}${note ? ` ${note}` : ''} The name is our reading.`,
-      extra: { ...(variantOf ? { colour_variant: { of: variantOf, colours: 'player 2', status: 'proven', basis: 'second entry of the colour lists at 0xd176c, used when both players choose the same fighter' } } : {}), ...(many ? { timing: { status: 'estimated', basis } } : {}), ...(home ?? {}),
+      extra: { ...(unknown ? { unfilled_pixels: unknown } : {}), ...(variantOf ? { colour_variant: { of: variantOf, colours: 'player 2', status: 'proven', basis: 'second entry of the colour lists at 0xd176c; the program loads it for one of the players when both choose the same fighter' } } : {}), ...(many ? { timing: { status: 'estimated', basis } } : {}), ...(home ?? {}),
         ...(fighter !== undefined ? { move: { fighter: LIB.fighters[fighter].name, animations: slots, ...(input ? { input, input_status: 'proven', input_basis: 'button table of the program; the names of the buttons are the ones of the game' } : {}) } } : {}),
         ...(body ? { facing: { drawn: 'right', status: 'estimated', basis: 'seen in the pictures', mirror: true }, position: { placement_offset: [0, body.ground], status: { origin: 'proven', placement_offset: 'estimated' }, basis: 'the anchor is the object position of the game; placement_offset is the lowest pixel of the fighting stance below it' } } : {}),
         steps: steps.map(s => ({ x: s.x, y: s.y, flipped: s.flipped, ...(s.upsideDown ? { upside_down: true } : {}), ticks: s.ticks })),
@@ -57,7 +72,7 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
   const lowest = (picture, y) => { for (let r = picture.height - 1; r >= 0; r--) for (let x = 0; x < picture.width; x++) if (picture.rgba[(r * picture.width + x) * 4 + 3]) return y + picture.y + r + 1; return 0; };
 
   const writeFighter = (own, alternate = false) => {
-    const file = game.file(own.file), f = own.n, starts = slotsOf(file.table), base = `mk3:${own.id}`, entry = alternate ? `${base}-p2` : base, id = alternate ? `${own.id}-p2` : own.id, name = alternate ? `${own.name}, second colours` : own.name;
+    const file = game.file(own.file), f = own.n, starts = slotsOf(file.table), base = `mk3:${own.id}`, entry = alternate ? `${base}-p2` : base, id = alternate ? `${own.id}-p2` : own.id, name = alternate ? `${own.name}, player 2` : own.name;
     const variantOf = alternate ? base : own.colour_variant_of, category = own.boss ? 'boss' : 'fighter', taken = new Map();
     const stance = pieces(file, starts, 0, f, LIB.common[0])[0], standing = game.paint(file.frames[stance.steps[0].main], game.fighterScreen(f, { group: 15, type: 0, slot: 0 })), body = { ground: lowest(standing, 0) };
     starts.forEach((at, slot) => {
@@ -73,7 +88,7 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
       const title = plan.title ?? `Animation ${slot}`, morph = plan.morph ? slot - 80 : undefined;
       for (const p of pieces(file, starts, slot, f, plan)) {
         const objectName = plan.objects?.[p.n] ?? plan.object, frames = usedBy(p.steps), screenOf = fr => game.fighterScreen(f, { group: fr.group, type: fr.type, slot, alternate, morph });
-        if (alternate && !frames.some(n => [0, 7, 14, 20].includes(file.frames[n].type))) continue;      // these pictures do not use the clothes
+        if (alternate && !frames.some(n => CLOTHES.includes(file.frames[n].type))) continue;      // these pictures do not use the clothes
         const shared = { file, screenOf, waitsRead: p.waitsRead, category: objectName ? 'effect' : category, slots: [slot], fighter: f, body: objectName ? undefined : body, input: plan.input, variantOf,
           object: objectName ? `${name} ${objectName.replace(/-/g, ' ')}` : name, entry: objectName ? `${entry}-${objectName}` : entry };
         const number = `${id}.${String(slot).padStart(3, '0')}`, full = `${title}${plan.morph ? ` ${LIB.fighters[morph].name}` : ''}${/^Being thrown$/.test(title) ? ` ${slot - 37}` : ''}`;
@@ -81,6 +96,7 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
         write({ ...shared, steps: p.steps, calls: p.calls, loop: p.loop, folder: p.n ? `${number}-${p.n + 1}` : number, title: p.n ? `${full}, part ${p.n + 1}` : full });
       }
     });
+    if (alternate) checkSecondColours(own.name, seenColours.get(`${f}`), seenColours.get(`${f}/2`));
     return body;
   };
 
@@ -130,4 +146,4 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
   };
   return { writeFighter, writeStances, writeShared, writeRest, PLAYABLE, hex, range };
 }
-module.exports = { spriteExport };
+module.exports = { spriteExport, checkSecondColours };

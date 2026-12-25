@@ -5,7 +5,7 @@ One command writes everything that can be decoded from the original MS-DOS Morta
 to look through all of it.
 
 ```powershell
-npm run export:mk3 -- --game "F:\Dev\MKEXT\FIXTURES\mk3\mk3" --out "F:\Dev\ROMMAGE\OUTPUT\Bridge\mk3-archive"
+npm run export:mk3 -- --game "F:\Dev\MKEXT\FIXTURES\mk3\mk3" --out "F:\Dev\ROMMAGE\OUTPUT\Bridge\mk3-archive-2"
 ```
 
 Open `index.html` in the output with a double-click; it needs no server and no internet. `COVERAGE.md` gives the numbers by file and the guessed
@@ -53,8 +53,13 @@ An `MFIL` chunk has a 32-byte header with a checksum over its bytes. All checksu
 ## Colours (proven unless said otherwise)
 
 - The screen has 256 colours in banks (0xd18e8): player 1 from 0x80, player 2 from 0xB0, the stage from 0x00. A picture type falls in one bank.
-- A list per fighter (0xd176c) names its colour records of 12 bytes: 0 normal, 1 when both players pick the same fighter, 2 frozen, 3 second set or
+- A list per fighter (0xd176c) names its colour records of 12 bytes: 0 normal, 1 the second clothes, 2 frozen, 3 second set or
   projectile, 4 to 7 the two fatalities, 8 flash, 9 animality, 10 friendship. Blood is at 0xd17b4, Shang Tsung's changes at 0xd17fc, skeletons at 0xd1834.
+- **Player 2.** When both players pick the same fighter, one of them wears entry 1 (0x4b2f1 compares the two choices, 0x4b294 loads the entry). A
+  record names a bank, 0xB0 in entry 1, but this is only a default: the loader (0x42b5c) gets the bank of the player who wears the set. The export draws every
+  fighter as player 1, so it puts entry 1 into bank 0x80. The first library (`mk3-archive`) used the bank of the record, so the clothes and skin of all 15
+  `-p2` sets came out black; `mk3-archive-2` corrects this. The export now stops when a second set is mostly black or not filled while the first is not. Motaro and
+  Shao Kahn have a second record too, but no player can pick them, so it is not exported. Noob Saibot has the same black record twice.
 - Sektor, Cyrax and Smoke share `ROBO.FTR` and Noob Saibot uses `KANO.FTR`; only the colours and some moves differ.
 - Rubble of the stages takes the colours of the stage. Which stage belongs to which rubble was found by eye (estimated).
 
