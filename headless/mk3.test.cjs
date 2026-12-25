@@ -162,3 +162,18 @@ test('a movie repeats earlier bytes and changes only its window', () => {
     assert.equal(groupFor('mk3:words').order, 400);
   });
 }
+
+const { partsOf, playParts, drawSteps } = require('./mk3-animations.cjs'), { bloodPlaces, wearerOfChange } = require('./mk3-game.cjs');
+test('a second object is placed away from the fighter, hidden and taken away', () => {
+  const frame = value => ({ kind: 'frame', value }), number = value => ({ kind: 'number', value });
+  const table = [frame(0), number(12), frame(9), number(6), number(16), frame(1), number(6), number(8), frame(1), number(6), number(9), number(12), frame(9), frame(1), number(6), number(6), frame(0), number(0)];
+  const { steps } = playParts(table, partsOf(table, 0, table.length, 0).parts, { waits: [2] });
+  assert.deepEqual(steps.map(s => [s.main, s.second, s.sx ?? 0, s.sy ?? 0]), [[0, null, 0, 0], [1, 9, 23, 37], [1, null, 0, 0], [1, 9, 0, 0], [0, null, 0, 0]]);
+  const picture = { width: 1, height: 1, x: 0, y: 0, rgba: Buffer.from([1, 2, 3, 255]) }, drawn = drawSteps([steps[1]], () => picture);
+  assert.deepEqual([drawn.width, drawn.height], [24, 38]);
+});
+
+test('blood goes to the places of both players and a change swaps the clothes with its last picture', () => {
+  assert.deepEqual(bloodPlaces({ at: 0x100, bank: 4, start: 0, count: 4 }).map(b => [b.bank, b.start, b.count, b.at]), [[4, 8, 4, 0x100], [4, 12, 4, 0x100]]);
+  assert.deepEqual([0, 1, 2, 3].map(place => wearerOfChange(place, 5)), [12, 12, 12, 5]);
+});

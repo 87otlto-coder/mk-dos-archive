@@ -23,6 +23,15 @@ const hex = v => `0x${v.toString(16)}`;
  */
 const clothes = (list, alternate) => (alternate ? { ...list[1], bank: list[0].bank } : list[0]);
 
+/** The colour record of a blood at the places of both players: the program writes 8 or 12 into the record before it loads the colours. */
+const bloodPlaces = record => [8, 12].map(start => ({ ...record, name: `BLOOD_${record.at.toString(16).toUpperCase()}`, start }));
+
+/**
+ * Who wears the clothes in the pictures of a change, by the place of the picture in the table (0x7e0e0, 0x5d4c1): Shang Tsung in the first three, and the
+ * other fighter in the last. The second table is the one of 0xd17fc for the other fighter all the time.
+ */
+const wearerOfChange = (place, other, shang = 12) => (place < 3 ? shang : other);
+
 function loadGame(folder) {
   const names = fs.readdirSync(folder), read = name => { const real = names.find(n => n.toUpperCase() === name.toUpperCase()); if (!real) throw new Error(`${name} is missing in ${folder}`); return fs.readFileSync(path.join(folder, real)); };
   const exe = read('MK3.EXE'), sha = crypto.createHash('sha256').update(exe).digest('hex');
@@ -55,16 +64,19 @@ function loadGame(folder) {
     }
     return { rgb, known, names: [...loads.filter(Boolean).map(t => t.name), ...(recordNumber === undefined ? [] : [`DATA.MK3 record ${recordNumber}`])] };
   };
-  const bloodOf = fighter => { const at = u32(AT.blood + 4 * fighter); return [0, 4].map(start => ({ name: `BLOOD_${at.toString(16).toUpperCase()}`, bank: 4, start: 8 + start, count: 4, at })); };
+  /** The blood of a fighter (0x44ff0): four colours for player 1, and the same four for player 2 right behind them. */
+  const bloodOf = fighter => bloodPlaces(table(u32(AT.blood + 4 * fighter)));
   /**
    * The colours for a picture of a fighter: main and second table, blood, and what the picture group and the animation add. `alternate`
    * gives the clothes for two players with the same fighter.
    */
-  const fighterScreen = (fighter, { group, type, slot, alternate, morph } = {}) => {
-    const l = listOf(fighter), loads = [{ name: 'FIXED', bank: 4, start: 0, count: 8, at: AT.bloodRecord }, clothes(l, alternate), l[3], ...bloodOf(fighter)];
+  const fighterScreen = (fighter, { group, type, slot, alternate, morph, wearer = fighter, gore, extra } = {}) => {
+    const l = listOf(fighter), loads = [{ name: 'FIXED', bank: 4, start: 0, count: 8, at: AT.bloodRecord }, clothes(listOf(wearer), alternate), l[3], ...bloodOf(fighter)];
     if (group === 2) loads.push(l[4], l[5]); else if (group === 4) loads.push(l[6], l[7]); else if (group === 8) loads.push(type === 15 ? l[9] : l[10]);
-    if (slot === 72 && fighter < 14 && fighter !== 12) loads.push(table(u32(AT.morph + 4 * fighter)));
     if (morph !== undefined && morph < 14 && morph !== 12) loads.push(table(u32(AT.morph + 4 * morph)));
+    if (slot === 13) loads.push(l[8]);                                                                 // the victory pose (0x7a50d)
+    if (extra) loads.push(l[extra]);
+    if (gore) loads.push(table(gore));
     if (slot === 74) loads.push(table(u32(AT.victim + 4 * fighter)));
     return screen(loads);
   };
@@ -83,4 +95,4 @@ function loadGame(folder) {
   };
   return { sha, image, u16, u32, read, names, data, offsets, record, file, unpacked, table, listOf, screen, fighterScreen, paint, AT };
 }
-module.exports = { loadGame, clothes, hex, BANKS, FIRST, FIRST_NEITHER };
+module.exports = { loadGame, wearerOfChange, clothes, bloodPlaces, hex, BANKS, FIRST, FIRST_NEITHER };
