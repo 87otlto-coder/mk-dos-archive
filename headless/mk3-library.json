@@ -309,9 +309,9 @@
     }
   },
   "shared": [
-    {"slots": [0], "id": "words", "object": "Words on the screen", "title": "FIGHT!", "palettes": ["d1628"]},
-    {"slots": [1], "id": "words", "object": "Words on the screen", "title": "FINISH HER!", "palettes": ["d1628"]},
-    {"slots": [2], "id": "words", "object": "Words on the screen", "title": "FINISH HIM!", "palettes": ["d1628"]},
+    {"slots": [0], "id": "words", "object": "Words on the screen", "title": "FIGHT!", "palettes": ["d1628"], "flash": {"tables": ["d1634"], "ticks": 4, "times": 6, "routine": "0x77db9"}},
+    {"slots": [1], "id": "words", "object": "Words on the screen", "title": "FINISH HER!", "palettes": ["d1628"], "flash": {"tables": ["d1634"], "ticks": 4, "times": 6, "routine": "0x77db9"}},
+    {"slots": [2], "id": "words", "object": "Words on the screen", "title": "FINISH HIM!", "palettes": ["d1628"], "flash": {"tables": ["d1634"], "ticks": 4, "times": 6, "routine": "0x77db9"}},
     {"slots": [3], "id": "words", "object": "Words on the screen", "title": "HITS", "palettes": ["d1748"], "colours": "estimated"},
     {"slots": [4], "id": "words", "object": "Words on the screen", "title": "% DAMAGE", "palettes": ["d1748"], "colours": "estimated"},
     {"slots": [6], "id": "words", "object": "Words on the screen", "title": "Big digits", "palettes": ["d1748"], "list": true, "colours": "estimated"},
@@ -378,8 +378,8 @@
     {"slots": [143], "id": "words", "object": "Words on the screen", "title": "YOU ARE THE MK3 CHAMPION", "palettes": ["d1748"], "colours": "estimated"},
     {"slots": [144], "id": "words", "object": "Words on the screen", "title": "DANGER", "palettes": ["d1748"], "colours": "estimated"},
     {"slots": [161], "id": "toasty", "object": "Man who looks in from the side", "title": "Portrait", "palettes": ["d1640"]},
-    {"slots": [162], "id": "pit-blades", "object": "Blades at the bottom of the Pit", "title": "Spinning", "palettes": ["d1724", "d1730", "d1748"], "waits": [3], "colours": "estimated"},
-    {"slots": [163], "id": "pole", "object": "Pole", "title": "Still", "palettes": ["d170c"]},
+    {"slots": [162], "id": "pit-blades", "object": "Blades at the bottom of the Pit", "title": "Spinning", "palettes": ["d1724", "d1730", "d1748"], "waits": [1]},
+    {"slots": [163], "id": "pole", "object": "Spike under the Tower", "title": "Still", "palettes": ["d170c"]},
     {"slots": [164, 165, 166, 167], "id": "debris-street", "object": "Debris that falls in the Subway or the Street", "title": "Debris", "palettes": [], "record": 334, "numbered": true, "colours": "estimated"},
     {"slots": [168, 169, 170, 171], "id": "debris-bridge", "object": "Debris that falls at the Bridge", "title": "Debris", "palettes": [], "record": 482, "numbered": true, "colours": "estimated"},
     {"slots": [172], "id": "cast", "object": "Cast list", "title": "Richard Divizio: Kano, Kabal", "palettes": ["d1748"], "colours": "estimated"},

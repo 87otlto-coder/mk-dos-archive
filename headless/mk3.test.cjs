@@ -177,3 +177,25 @@ test('blood goes to the places of both players and a change swaps the clothes wi
   assert.deepEqual(bloodPlaces({ at: 0x100, bank: 4, start: 0, count: 4 }).map(b => [b.bank, b.start, b.count, b.at]), [[4, 8, 4, 0x100], [4, 12, 4, 0x100]]);
   assert.deepEqual([0, 1, 2, 3].map(place => wearerOfChange(place, 5)), [12, 12, 12, 5]);
 });
+
+const { carryOn, sceneOf, layout, drawLayout, darken, STAGES } = require('./mk3-stages.cjs');
+const strip = (width, height, value, mask) => ({ width, height, indices: Buffer.from(Array.from({ length: width * height }, (_, i) => value(i % width))), ...(mask ? { opaqueMask: Array.from({ length: width * height }, (_, i) => mask(i % width)) } : {}) });
+test('a layer that is too short is carried on with mirrored ends, and a single thing is not', () => {
+  const records = [strip(10, 1, x => x + 1), strip(2, 1, () => 50)], stage = { carry: { 0: [3, 2, 1, 0] } }, items = [{ number: 0, x: 0, y: 0, layer: 0, name: 'sky' }, { number: 1, x: 4, y: 0, layer: 1, name: 'moon' }];
+  const palette = Buffer.from(Array.from({ length: 768 }, (_, i) => Math.floor(i / 3))), box = { left: -6, top: 0, width: 21, height: 1 }, made = carryOn(stage, items, i => records[i], box), out = drawLayout(made.items, i => records[i], palette, box);
+  assert.deepEqual([...Array(21).keys()].map(x => out[x * 4]), [2, 2, 3, 4, 4, 3, 2, 2, 3, 4, 50, 50, 7, 8, 9, 10, 10, 9, 9, 10, 10]);
+  assert.deepEqual(made.layers, [0]);
+});
+test('a moving piece stays between the layers it stands between', () => {
+  const records = [strip(4, 1, () => 1), strip(2, 1, () => 2), strip(1, 1, () => 3)], palette = Buffer.from(Array.from({ length: 768 }, (_, i) => Math.floor(i / 3)));
+  const { scene, first } = sceneOf([{ number: 0, x: 0, y: 0, name: 'back' }, { number: 1, x: 0, y: 0, name: 'light', moving: { frames: [1, null], ticks: 3 } }, { number: 2, x: 1, y: 0, name: 'wall' }], i => records[i], palette, { left: 0, top: 0, width: 4, height: 1 }, 6);
+  assert.deepEqual([...Array(4).keys()].map(x => first[x * 4]), [2, 3, 1, 1]);
+  assert.deepEqual(scene.entities.map(e => e.id.slice(14)), ['light', 'wall']);
+  assert.deepEqual(scene.sequences[scene.entities[0].id].frames.map(f => f.duration_ms), [50, 50]);
+});
+test('the light on the rails goes off with the lamps, and every stage says what each layer is', () => {
+  const subway = STAGES[0], records = n => (n === 353 ? strip(128, 1, () => 1) : strip(400, 50, () => 1)), rails = t => layout(subway, records, 0, t).filter(i => /^rail/.test(i.name) && i.number !== null).length;
+  assert.deepEqual([rails({ tick: 0 }), rails({ tick: 131 }), rails({ dark: true })], [10, 4, 4]);
+  for (const s of STAGES) { assert.equal(s.roles.length, s.layers.length, s.id); for (const i of Object.keys(s.carry ?? {})) assert.ok(['fill', 'structure', 'single'].includes(s.roles[i])); }
+  assert.deepEqual([...darken(Buffer.from([255, 255, 0, 255]), 64)], [125, 125, 0, 255]);
+});

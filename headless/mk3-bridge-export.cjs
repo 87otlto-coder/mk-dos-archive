@@ -56,7 +56,9 @@ function main() {
   const origin = extra => ({ tool: TOOL, tool_commit: commit, exporter: 'mk3-bridge-export', game: GAME, edition: EDITION, rom_sha256: game.sha, rom_file: 'MK3.EXE', ...extra });
   const classify = (entry, category, basis, kind) => { classes[entry] = { category, basis, confidence: 'name-table', ...groupFor(entry, kind) }; };
   const writer = pictureWriter({ bundles, prefix: 'mk3', origin, hz: TIMER_HZ }), { sequences } = writer;
+  const objects = new Map();                                                                          // the blades and spikes that also stand in a stage
   const writeBundle = b => {
+    if (/^(pit-blades|pole)\./.test(b.folder)) objects.set(b.folder, { images: b.images, width: b.width, height: b.height, wait: b.images.length > 1 ? 1 : 60 });
     writer.writeBundle(b);
     const s = sequences.at(-1);
     s.entry = b.entry;
@@ -71,7 +73,7 @@ function main() {
   sprites.writeStances(bodies);
   sprites.writeShared();
   sprites.writeRest();
-  writeStages({ game, writeBundle, classify, used });
+  writeStages({ game, writeBundle, classify, used, objects });
   writeScreens({ game, writeBundle, classify, used });
   const audio = writeSounds({ game, gameFolder: args.game, bundles, origin, classify });
   fs.writeFileSync(path.join(bundles, 'classification.json'), JSON.stringify({ schema: 1, rom_sha256: game.sha, asset_ids: 'stable', entries: classes }, null, 2));
