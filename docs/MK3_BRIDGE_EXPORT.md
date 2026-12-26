@@ -5,7 +5,7 @@ One command writes everything that can be decoded from the original MS-DOS Morta
 to look through all of it.
 
 ```powershell
-npm run export:mk3 -- --game "F:\Dev\MKEXT\FIXTURES\mk3\mk3" --out "F:\Dev\ROMMAGE\OUTPUT\Bridge\mk3-archive-2"
+npm run export:mk3 -- --game "F:\Dev\MKEXT\FIXTURES\mk3\mk3" --out "F:\Dev\ROMMAGE\OUTPUT\Bridge\mk3-archive-3"
 ```
 
 Open `index.html` in the output with a double-click; it needs no server and no internet. `COVERAGE.md` gives the numbers by file and the guessed
@@ -17,11 +17,12 @@ with `--replace`. The addresses belong to one MK3.EXE (SHA-256 `8aa7f3d4...`); a
 | `headless/mk3-files.cjs`, `mk3-data.cjs` | read the containers, packed pictures and animation tables of `*.FTR`, and the records of DATA.MK3 |
 | `headless/mk3-game.cjs` | opens the game and gives every picture its colours |
 | `headless/mk3-animations.cjs`, `mk3-sprite-export.cjs` | play the animation tables, and write moves, effects and single pictures |
+| `headless/mk3-moves.cjs` | what ScummBucket needs to list and place fighters: move families, walk and rest pose, start places |
 | `headless/mk3-stages.cjs`, `mk3-screens.cjs` | build stages and screens as the program draws them |
 | `headless/mk3-sounds.cjs`, `mk3-viewer.cjs` | sounds and music, and the page |
 | `headless/mk3-library.json`, `mk3-sound-names.json` | our choices: English names, inputs, colours of shared pictures; the waits read from the program; what each sound is |
 
-Nothing here was compared with a running game. The export was not tried in ScummBucket.
+Nothing here was compared with a running game. The export was opened in ScummBucket on 26 December 2026; see "In ScummBucket".
 
 ## The files (proven)
 
@@ -128,6 +129,20 @@ counted as pictures. Records 151 to 166 look like a hidden space shooting game (
   play the same recording, the note names them all. The lesser versions are in a group of their own.
 - For some sound numbers the files hold no recording. `COVERAGE.md` lists them.
 - Fighters have voice tables at 0x71300, and stages their music at 0xc7d50. Names come from the code that plays a sound. Nobody has listened to them.
+
+## In ScummBucket
+
+`mk3-archive-3` has the same pictures, sounds and times as `mk3-archive-2`. It adds facts that ScummBucket needs:
+
+- **Families** (estimated): every move is in one of the eight families of MK2, such as "Punches" or "Win and fatality". `family` in `mk3-library.json`
+  overrules the number of the slot. Slot 0 is marked as the rest pose and slot 1 as the walk.
+- **Ground** (proven): the distance from the object position to the ground comes from the table at 0x4b443, which 0x4b3ed uses, for each fighter. One value serves
+  every move of a fighter.
+- **Start places** (proven): 0x4aba6 puts the fighters 0x60 units from the left side of the view and from 0x18f. The ground line is the sum of the second and third word of the
+  stage record (0xd1c60). The bundles of the whole stage and the start view hold both places as `extra.fighter_places`.
+- **Order**: assets stand in the order of the game. The whole stage comes first in a stage. Letters and full figures are objects and not screens.
+
+Not there yet, compared with MK2: what follows after a move, how far a move carries the fighter, its sounds and events, and what it starts and ends with.
 
 ## Not known
 

@@ -125,4 +125,4 @@ function drawSteps(steps, pictureOf) {
   });
   return { width, height, images, anchor: [-left, -top] };
 }
-module.exports = { slotsOf, partsOf, playParts, drawSteps };
+module.exports = { slotsOf, partsOf, playParts, drawSteps, SCALE_X, SCALE_Y };

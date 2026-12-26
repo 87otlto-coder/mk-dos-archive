@@ -133,7 +133,7 @@
       "85": {"title": "Fatality 1: light from the sky", "waits": [6]},
       "86": {"title": "Fatality 1: beam of light", "waits": [5], "object": "light"},
       "87": {"title": "Fatality 2: lightning", "waits": [5, 3]},
-      "88": {"title": "Stance, second copy"},
+      "88": {"family": "Stand and move", "title": "Stance, second copy"},
       "89": {"title": "Animality: wolf", "waits": [5]},
       "90": {"title": "Friendship: arcade machine"}
     },
@@ -238,7 +238,7 @@
       "85": {"title": "Fatality 1: air pump", "waits": [4]},
       "86": {"title": "Fatality 2: takes off the mask", "waits": [5]},
       "87": {"title": "Fatality 2: face under the mask"},
-      "88": {"title": "Spun round by the dash"},
+      "88": {"family": "Getting hit", "title": "Spun round by the dash"},
       "89": {"title": "Animality: skeleton beast", "waits": [4, 5]}
     },
     "sheeva": {
@@ -282,29 +282,29 @@
     },
     "motaro": {
       "0": {"title": "Stance", "waits": "stance"},
-      "4": {"title": "Grab and punch", "waits": [3, 4, 2, 5]},
-      "5": {"title": "Teleport", "waits": [3]},
-      "6": {"title": "Fireball from the tail", "waits": [4], "groups": [[0, 1], [2]], "objects": {"1": "fireball"}},
+      "4": {"family": "Block and throw", "title": "Grab and punch", "waits": [3, 4, 2, 5]},
+      "5": {"family": "Special moves", "title": "Teleport", "waits": [3]},
+      "6": {"family": "Special moves", "title": "Fireball from the tail", "waits": [4], "groups": [[0, 1], [2]], "objects": {"1": "fireball"}},
       "13": {"title": "Victory pose", "waits": [5]},
       "14": {"title": "Punch"},
       "17": {"title": "Turning kick", "waits": [1, 2, 3]},
-      "20": {"title": "Tail attack", "waits": [3, 4, 4]},
+      "20": {"family": "Special moves", "title": "Tail attack", "waits": [3, 4, 4]},
       "26": {"title": "Leap", "waits": [3]},
-      "38": {"title": "Taking up the stance"}
+      "38": {"family": "Stand and move", "title": "Taking up the stance"}
     },
     "shao-kahn": {
       "0": {"title": "Stance", "waits": "stance"},
-      "6": {"title": "Dying", "waits": [5], "name_basis": "the program starts it only when Shao Kahn has lost the last fight, between the flashes of the screen and the ending (0x82620, 0x826cf)"},
-      "11": {"title": "Taunt with the hands on the hips", "waits": [12]},
+      "6": {"family": "Win and fatality", "title": "Dying", "waits": [5], "name_basis": "the program starts it only when Shao Kahn has lost the last fight, between the flashes of the screen and the ending (0x82620, 0x826cf)"},
+      "11": {"family": "Special moves", "title": "Taunt with the hands on the hips", "waits": [12]},
       "13": {"title": "Victory pose"},
       "14": {"title": "Punch", "waits": [3]},
       "17": {"title": "Kick", "waits": [2]},
-      "20": {"title": "Charge upwards", "name_basis": "the program moves him forwards and up (0x880ab)", "waits": [4]},
+      "20": {"family": "Special moves", "title": "Charge upwards", "name_basis": "the program moves him forwards and up (0x880ab)", "waits": [4]},
       "22": {"title": "Jumping straight up"},
       "23": {"title": "Fireball", "object": "fireball"},
-      "24": {"title": "Taunt, pointing at the opponent", "name_basis": "the computer player plays it with one of his voices and without an attack (0x8829a)", "waits": [3]},
-      "25": {"title": "Shoulder charge", "name_basis": "the program moves him forwards along the ground (0x87ed8)", "waits": [3]},
-      "26": {"title": "Hammer blow", "waits": [1]},
+      "24": {"family": "Special moves", "title": "Taunt, pointing at the opponent", "name_basis": "the computer player plays it with one of his voices and without an attack (0x8829a)", "waits": [3]},
+      "25": {"family": "Special moves", "title": "Shoulder charge", "name_basis": "the program moves him forwards along the ground (0x87ed8)", "waits": [3]},
+      "26": {"family": "Special moves", "title": "Hammer blow", "waits": [1]},
       "36": {"title": "Fireball throw", "projectile": [-20, -6], "name_basis": "the program starts his fireball from it (0x9d94f)"}
     }
   },

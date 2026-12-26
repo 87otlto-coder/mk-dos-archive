@@ -54,7 +54,8 @@ function main() {
   const args = parseArgs(process.argv.slice(2)), target = checkOutput(args.out, args.game, args.replace), game = loadGame(args.game), commit = commitOf();
   const bundles = startOutput(target), shown = new Set(), used = new Set(), classes = {}, variants = new Set(), copies = new Set(), guessed = {}, unfilled = [];
   const origin = extra => ({ tool: TOOL, tool_commit: commit, exporter: 'mk3-bridge-export', game: GAME, edition: EDITION, rom_sha256: game.sha, rom_file: 'MK3.EXE', ...extra });
-  const classify = (entry, category, basis, kind) => { classes[entry] = { category, basis, confidence: 'name-table', ...groupFor(entry, kind) }; };
+  const places = new Map();                                                                           // assets of one group stand in the order in which they are written
+  const classify = (entry, category, basis, kind) => { const g = groupFor(entry, kind), n = classes[entry] ? classes[entry].order % 1000 : places.get(g.order) ?? 0; if (!classes[entry]) places.set(g.order, n + 1); classes[entry] = { category, basis, confidence: 'name-table', ...g, order: g.order * 1000 + n }; };
   const writer = pictureWriter({ bundles, prefix: 'mk3', origin, hz: TIMER_HZ }), { sequences } = writer;
   const objects = new Map();                                                                          // the blades and spikes that also stand in a stage
   const writeBundle = b => {

@@ -19,6 +19,8 @@ const SCREENS = [
   ['shao-kahn-ending', 'End of Shao Kahn', 'Earth', [552]], ['shao-kahn-ending', 'End of Shao Kahn', 'Earth in red light', [553]], ['shao-kahn-ending', 'End of Shao Kahn', 'Hall', [554]], ['shao-kahn-ending', 'End of Shao Kahn', 'City with the tower', [555]], ['shao-kahn-ending', 'End of Shao Kahn', 'City without the tower', [556]], ['shao-kahn-ending', 'End of Shao Kahn', 'Shao Kahn', run(557, 561), { film: 4 }], ['shao-kahn-ending', 'End of Shao Kahn', 'Green rays', run(562, 575), { film: 4 }], ['shao-kahn-ending', 'End of Shao Kahn', 'Green light', run(576, 583), { film: 4 }], ['shao-kahn-ending', 'End of Shao Kahn', 'Red whirl', run(584, 595), { film: 4, loop: true }],
 ];
 const FILM = 23;
+/** Lists of small pictures: things to pick one by one and to put into a scene, and not screens. */
+const LOOSE = { letters: 'font', figures: 'title' };
 
 function writeScreens({ game, writeBundle, classify, used }) {
   const record = n => { used.add(n); return game.record(n); }, tables = Object.fromEntries(Object.entries(TABLES).map(([k, [at, n]]) => [k, run(0, n - 1).map(i => game.u32(at + 4 * i))]));
@@ -37,9 +39,9 @@ function writeScreens({ game, writeBundle, classify, used }) {
     const many = images.length > 1, n = seen.get(id) ?? 0;
     seen.set(id, n + 1); count++;
     writeBundle({ kind: 'pictures', object, entry, folder: `screen.${id}.${String(n).padStart(3, '0')}`, title, images, width: w, height: h, ticks: ticks ?? (many ? film ?? 4 : 60), anchor: [0, 0], palettes: ['own colours of each picture'], loop: loop ? { enabled: true, verified: false, start: loopStart } : undefined,
-      status: { pixels: 'proven', colours: 'proven', order: order ?? (many && !read ? 'estimated' : 'proven'), ...(many ? { timing: 'estimated' } : {}), placement, name: 'estimated' }, source: { part: 'screens', file: 'DATA.MK3', pictures: numbers },
+      status: { pixels: 'proven', colours: 'proven', order: order ?? (many && !read ? 'estimated' : 'proven'), ...(many ? { timing: 'estimated' } : {}), placement, name: 'estimated' }, source: { part: LOOSE[id] ? 'sprites' : 'screens', file: 'DATA.MK3', pictures: numbers },
       note: `Decoded from DATA.MK3, ${numbers.length > 1 ? `records ${numbers[0]} to ${numbers.at(-1)}` : `record ${numbers[0]}`}, with the colours stored in it. ${note}${many && !read && !ticks ? ' The pictures follow each other in the file; the speed is a guess.' : ''}${read ? ' The speed is read from the program.' : ''} The name is our reading.`, extra: { ...(many ? { timing: { status: 'estimated', basis: read ? 'waits read from the program; not compared with a running game' : 'a guess' } } : {}), ...extra } });
-    classify(entry, 'screen', 'records of DATA.MK3 by the code that loads them');
+    classify(entry, LOOSE[id] ?? 'title', 'records of DATA.MK3 by the code that loads them');
   };
   for (const [id, object, title, numbers, o = {}] of SCREENS) {
     if (o.list || o.names) numbers.forEach((n, i) => write(id, object, `${title}, ${o.names ? NAMES[i] : i + 1}`, [n]));
