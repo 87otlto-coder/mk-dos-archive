@@ -53,10 +53,11 @@ function partsOf(table, from, next, fighter) {
 
 /**
  * Plays some pieces one after the other. `waits` holds one wait per piece; the last one also counts for the pieces after it.
- * Returns steps with every picture on the screen, its place seen from the object, and what the animation calls.
+ * `holds` are ticks for which the last picture of a piece stays longer.
+ * Returns steps with every picture on the screen, its place seen from the object, what the animation calls, and the first step of each piece.
  */
-function playParts(table, parts, { waits = [], fallback = 4 } = {}) {
-  const steps = [], calls = [], where = new Map(), s = { x: 0, y: 0, flipped: false, upsideDown: false, main: null, second: null, sx: 0, sy: 0, hidden: false };
+function playParts(table, parts, { waits = [], holds = [], fallback = 4 } = {}) {
+  const spans = [], steps = [], calls = [], where = new Map(), s = { x: 0, y: 0, flipped: false, upsideDown: false, main: null, second: null, sx: 0, sy: 0, hidden: false };
   let loop = null, guessed = false;
   const show = (wait, held) => {
     if (steps.at(-1)?.held) steps.pop();
@@ -65,6 +66,7 @@ function playParts(table, parts, { waits = [], fallback = 4 } = {}) {
   parts.forEach((part, n) => {
     const wait = waits[Math.min(n, waits.length - 1)] ?? fallback, own = new Map();
     if (waits[n] === undefined) guessed = true;
+    spans.push(steps.length);
     let held = false, into = null;
     const run = ops => ops.forEach((o, i) => {
       if (o.frame !== undefined) {
@@ -102,9 +104,23 @@ function playParts(table, parts, { waits = [], fallback = 4 } = {}) {
         run(more);
       }
     }
+    if (holds[n] && steps.length) steps.at(-1).ticks += holds[n];
   });
   steps.forEach(x => delete x.held);
-  return { steps, calls, loop: loop === null ? null : { start: loop }, guessed: guessed && !waits.length, end: { x: Math.round(s.x), y: Math.round(s.y) } };
+  return { steps, calls, spans, loop: loop === null ? null : { start: loop }, guessed: guessed && !waits.length, end: { x: Math.round(s.x), y: Math.round(s.y) } };
+}
+
+/** Lets a sequence run for exactly `ticks`: a loop goes round again, and otherwise the last picture stays. For a fighter in the air. */
+function playFor(play, ticks) {
+  const steps = [];
+  let left = ticks;
+  for (let i = 0; left > 0; i++) {
+    if (i === play.steps.length) { if (!play.loop) { steps.at(-1).ticks += left; break; } i = play.loop.start; }
+    const s = { ...play.steps[i], ticks: Math.min(play.steps[i].ticks, left) };
+    steps.push(s);
+    left -= s.ticks;
+  }
+  return { ...play, steps, loop: null };
 }
 
 /** Draws steps on one canvas. `pictureOf(frame)` gives {width, height, x, y, rgba}; the anchor is the place of the object. */
@@ -125,4 +141,4 @@ function drawSteps(steps, pictureOf) {
   });
   return { width, height, images, anchor: [-left, -top] };
 }
-module.exports = { slotsOf, partsOf, playParts, drawSteps, SCALE_X, SCALE_Y };
+module.exports = { slotsOf, partsOf, playParts, playFor, drawSteps, SCALE_X, SCALE_Y };

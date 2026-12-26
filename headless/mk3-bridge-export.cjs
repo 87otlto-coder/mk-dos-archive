@@ -15,7 +15,7 @@ const { loadGame } = require('./mk3-game.cjs');
 const { spriteExport } = require('./mk3-sprite-export.cjs');
 const { writeStages } = require('./mk3-stages.cjs');
 const { writeScreens } = require('./mk3-screens.cjs');
-const { voiceFinder, writeSounds } = require('./mk3-sounds.cjs');
+const { voiceFinder, soundFinder, writeSounds } = require('./mk3-sounds.cjs');
 const { writeViewer } = require('./mk3-viewer.cjs');
 const LIB = require('./mk3-library.json');
 
@@ -69,7 +69,7 @@ function main() {
     if (s.status.timing && /is a guess/.test(b.extra.timing?.basis ?? '')) { const own = b.extra.move?.fighter ?? b.object, g = guessed[own] ??= { moves: [], suffered: [], other: [] }; g[kindOfGuess(b)].push(`${b.folder} ${s.title}`); }
   };
 
-  const sprites = spriteExport({ game, writeBundle, classify, shown, voiceOf: voiceFinder(game) }), bodies = new Map();
+  const sprites = spriteExport({ game, writeBundle, classify, shown, voiceOf: voiceFinder(game), soundOf: soundFinder(game) }), bodies = new Map();
   for (const f of LIB.fighters) { bodies.set(f.n, sprites.writeFighter(f)); if (f.n < sprites.PLAYABLE) sprites.writeFighter(f, true); }
   sprites.writeStances(bodies);
   sprites.writeShared();

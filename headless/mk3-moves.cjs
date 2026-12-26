@@ -18,9 +18,9 @@ function familyOf(slot, title, own) {
   return FAMILIES[n < 0 ? 4 : n];
 }
 /** The facts about one move for the list of animations. */
-const moveFacts = ({ slot, title, own, loops, rest = slot }) => {
+const moveFacts = ({ slot, title, own, loops, rest = slot, facts }) => {
   const family = familyOf(slot, title, own), action = { 0: 'idle', 1: 'walk' }[rest];
-  return { family, order: FAMILIES.indexOf(family), playback: loops ? 'loop' : 'once', ...(action ? { action } : {}), status: { family: 'estimated', playback: 'proven', states: 'unknown' }, basis: 'our reading of the pictures and of the code that starts the move; not a rule of the game' };
+  return { family, order: FAMILIES.indexOf(family), playback: loops ? 'loop' : 'once', ...(action ? { action } : {}), ...facts?.move, status: { family: 'estimated', playback: loops ? 'proven' : 'estimated', states: 'unknown', ...facts?.status }, basis: 'our reading of the pictures and of the code that starts the move; not a rule of the game' };
 };
 
 /** Distance from the object position of a fighter down to the ground, in screen pixels (words at 0x4b443, used at 0x4b3ed). */

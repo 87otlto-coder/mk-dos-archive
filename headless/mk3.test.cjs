@@ -217,3 +217,75 @@ test('the light on the rails goes off with the lamps, and every stage says what 
   for (const s of STAGES) { assert.equal(s.roles.length, s.layers.length, s.id); for (const i of Object.keys(s.carry ?? {})) assert.ok(['fill', 'structure', 'single'].includes(s.roles[i])); }
   assert.deepEqual([...darken(Buffer.from([255, 255, 0, 255]), 64)], [125, 125, 0, 255]);
 });
+
+const { FACTS, ruleOf, tickOf, travelOf, finishersOf, movedBy, factsOf } = require('./mk3-facts.cjs'), { chainsOf } = require('./mk3-chains.cjs'), { playFor } = require('./mk3-animations.cjs');
+
+test('the last picture of a part stays longer, a loop is written out, and the parts keep their first step', () => {
+  const play = { steps: [{ ticks: 3, n: 1 }, { ticks: 3, n: 2 }], loop: { start: 0, end: 1 } };
+  assert.deepEqual(playFor(play, 10).steps.map(s => [s.n, s.ticks]), [[1, 3], [2, 3], [1, 3], [2, 1]]);
+  assert.deepEqual(playFor({ ...play, loop: null }, 10).steps.map(s => s.ticks), [3, 7]);
+  assert.equal(playFor(play, 10).loop, null);
+  assert.equal(play.steps[1].ticks, 3);                                                                // the sequence itself is not changed
+});
+
+test('times are ticks, starts of a part or the end', () => {
+  const clock = [0, 3, 6, 10], spans = [0, 2];
+  assert.deepEqual(['0', '4', 'p1', 'p2', 'p2-4', 'e', 'e-3', 'p3'].map(w => tickOf(w, { clock, spans })), [0, 4, 0, 6, 2, 10, 7, null]);
+  assert.throws(() => tickOf('soon', { clock, spans }), /not a time/);
+  assert.throws(() => tickOf('11', { clock, spans }), /outside/);
+});
+
+test('speeds become pixels, and a jump gives its height and time in the air', () => {
+  const about = { game: { u16: () => 0x3800 }, fighter: 0, clock: [0, 40], spans: [0] };
+  const jump = travelOf({ code: '0x1', travel: { direction: 'forwards', speed: 4, up: 10, gravity: 0.5 } }, about);
+  assert.deepEqual([jump.pixels_per_tick, jump.upwards, jump.height, jump.air_ticks, jump.distance, jump.status], [3.2, 7.8, 78, 40, 128, 'estimated']);
+  assert.equal(travelOf({ travel: { direction: 'forwards', table: '0x10' } }, about).pixels_per_tick, 2.8);
+  const leap = travelOf({ travel: { direction: 'upwards', up: 8, gravity: -1, ticks: 15 } }, about);     // it gets faster on the way up
+  assert.deepEqual([leap.air_ticks, leap.height], [undefined, 181]);
+  assert.equal(travelOf({}, about), null);
+});
+
+test('a combination list gives the ways from strike to strike and the waits', () => {
+  const lists = { 0x9855b: 0x40000, 0x985a7: 0x40100 }, words = {}, links = {};
+  const entry = (at, last, slot, part, wait, button, next) => { [last ? 0x8009 : 9, slot << 8 | part, wait << 8 | button, slot << 8 | part + 1, 0].forEach((v, i) => { words[at + 2 * i] = v; }); links[at + 10] = next; };
+  entry(0x40000, false, 16, 2, 2, 0, 0x40200);
+  entry(0x4000e, true, 0x11, 0x11, 0, 0, 0);
+  entry(0x40100, true, 19, 3, 5, 3, 12);
+  entry(0x40200, true, 11, 1, 3, 1, 30);
+  const game = { u16: at => words[at], u32: at => lists[at] ?? links[at] }, chains = chainsOf(game, 0);
+  assert.deepEqual(chains.links.map(l => [l.from.slot, l.from.part, l.slot, l.part, l.button, l.hold]), [[16, 1, 16, 2, 'high punch', null], [16, 2, 11, 1, 'low punch', 30], [19, 1, 19, 3, 'high kick', 12]]);
+  assert.deepEqual([chains.waitOf(16, 2), chains.waitOf(16, 3), chains.waitOf(16, 9)], [2, 4, undefined]);
+  assert.deepEqual(chainsOf(game, 16).links, []);
+});
+
+test('a move knows its start, end, follow-up, sounds and projectile', () => {
+  const steps = [3, 3, 4].map(ticks => ({ ticks })), rule = { from: 'standing', to: 'standing', next: '0', code: '0x1', events: [['0', 'own:4'], ['p2', 'launch']] };
+  const x = factsOf({ rule, fighter: 0, slot: 36, parts: [1, 2], spans: [0, 2], steps, calls: [{ step: 1, sound: 7 }], loops: false, chains: { links: [] }, folderOf: () => null, slotFolder: s => `kano.${String(s).padStart(3, '0')}`, id: 'kano', folder: 'kano.036', game: {}, own: i => ({ sound_number: 500 + i }), soundOf: n => (n === 504 ? { entry: 'mk3:sound:504', name: 'x' } : null) });
+  assert.deepEqual([x.move.starts, x.move.ends, x.move.next, x.move.playback, x.move.length_ticks], ['standing', 'standing', 'kano.000', 'once', 10]);
+  assert.deepEqual(x.events.map(e => [e.tick, e.name, e.sound_code, e.sound]), [[0, 'Sound of the move', 504, 'mk3:sound:504'], [3, 'Sound of the move', 507, undefined], [6, 'Projectile starts', undefined, undefined]]);
+  assert.equal(x.status.states, 'estimated');
+});
+
+test('a fighter stands on the ground again when another move follows', () => {
+  assert.deepEqual(movedBy({ x: 12, y: 23 }, 'sonya.000'), { by: [12, 0], status: 'estimated', height_of_the_table: 23 });
+  assert.deepEqual(movedBy({ x: 12, y: 23 }, undefined), { by: [12, 23], status: 'proven' });
+  assert.deepEqual(movedBy(undefined, 'x'), { by: [0, 0], status: 'proven' });
+});
+
+test('the readings are well formed', () => {
+  const states = new Set(['standing', 'ducking', 'air', 'floor', 'held', null, undefined]), what = /^(launch|swing2?|floor|(own|sound|group):\d+)$/, when = /^(p\d+|e)?([+-]?\d+)?$/;
+  for (const list of [FACTS.common, ...Object.values(FACTS.own)]) for (const [slot, rule] of Object.entries(list)) {
+    assert.match(slot, /^(\d+(-\d+|-landing)?|special|finisher)$/);
+    assert.ok(states.has(rule.from) && states.has(rule.to), slot);
+    for (const [t, w] of rule.events ?? []) { assert.match(t, when); assert.match(w, what); if (w.startsWith('group:')) assert.ok(FACTS.voices[w.slice(6)]); }
+    if (rule.travel || rule.events?.length) assert.match(rule.code, /^0x[0-9a-f]+/, `${slot} says where it was read`);
+    if (rule.travel && rule.travel.gravity > 0 && !rule.travel.up) assert.fail(`${slot} falls without having risen`);
+  }
+  assert.equal(ruleOf({ id: 'kano', slot: 0, tail: '' }).to, 'standing');
+  assert.equal(ruleOf({ id: 'kano', slot: 40, tail: '' }).to, 'held');
+  assert.equal(ruleOf({ id: 'sonya', slot: 82, tail: '', title: 'Fatality 1: kiss' }).next, '13');
+  assert.equal(ruleOf({ id: 'nightwolf', slot: 36, tail: '-3' }).from, undefined);
+  assert.equal(ruleOf({ id: 'sub-zero', slot: 36, tail: '-3' }).next, '0');
+  assert.equal(ruleOf({ id: 'kano', slot: 55, tail: '', object: true }).from, undefined);
+  assert.deepEqual(finishersOf({ id: 'kano', folder: 'kano.083', stepFolder: n => `kano.0${n}` })[0].steps.map(s => s.who), ['the winner', 'the other fighter']);
+});
