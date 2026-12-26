@@ -129,7 +129,7 @@ Why the sounds are ${s.sound_files}: the game files hold ${s.sound_samples_disti
 
 Two sets in DATA.MK3 have 216 parts, and they are not the same:
 
-- The logo film is one record (23) with 216 pictures of the dragon logo.
+- The logo film is one record (23) with 216 pictures of the dragon logo while the word MIDWAY flies past. The program sets no speed for it; 15 pictures a second is our choice.
 - The chained pictures are 216 separate records, for example "VS" written in fire, the ending of Shao Kahn and layers of the stages.
 
 Player 2: the program has a second set of colours for ${s.player_2_colours.fighters} fighters, for two players with the same fighter. They are written as ${s.player_2_colours.assets} more assets with ${s.player_2_colours.bundles} sequences and stills. These show pictures that are already counted, so no number above includes them.
