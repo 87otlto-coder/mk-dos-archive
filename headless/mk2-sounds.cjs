@@ -29,7 +29,7 @@ function soundLists(game) {
 /** The name of a file and how sure it is. A file whose moment is not known gets its number in the program and no meaning. */
 const known = (file, number) => {
   const n = NAMES.sounds[file];
-  return n ? { kind: n.kind, name: `${KINDS[n.kind]}: ${n.name}`, status: n.status, when: n.when } : { kind: 'unknown', name: `${KINDS.unknown}${number === undefined ? '' : ` ${String(number).padStart(3, '0')}`} (file ${file})`, status: 'unknown' };
+  return n ? { kind: n.kind, name: `${KINDS[n.kind]}: ${n.name}`, status: n.status, when: n.when, note: n.note } : { kind: 'unknown', name: `${KINDS.unknown}${number === undefined ? '' : ` ${String(number).padStart(3, '0')}`} (file ${file})`, status: 'unknown' };
 };
 const HOW = { proven: 'MK2.EXE plays it at that moment', estimated: 'the name is our reading of the file name and was not checked by ear', unknown: 'what it is was not found out, so it has no name' };
 const entryOf = file => `mk2:sound:${slug(file)}`;
@@ -47,12 +47,12 @@ function writeSounds({ game, bundles, origin, classify, set }) {
     classify(entry, category, basis, order);
     fs.writeFileSync(path.join(dir, 'sound.json'), JSON.stringify({ schema: 'soundbundle/1', id: entry, name, label: status.samples === 'proven' ? 'decoded' : 'rendered', note, source: origin({ catalog_entry: entry, part: 'audio', ...source }),
       audio: { file: 'audio.wav', sha256: sha(wav), bytes: wav.length, seconds: Math.round(seconds * 1000) / 1000, kind, voice: null }, loop, status, tags }, null, 2));
-    sounds.push({ folder, name, file: source.source_file, seconds, music: kind === 'music', named: status.name !== 'unknown', listed: source.listed !== false });
+    sounds.push({ folder, name, file: source.source_file, seconds, music: kind === 'music', named: status.name !== 'unknown', status: status.name, listed: source.listed !== false });
   };
   for (const f of game.listing.filter(x => /^fx\/.*\.u8$/i.test(x.path)).sort((a, b) => a.path.localeCompare(b.path))) {
     const file = path.posix.basename(f.path).replace(/\.u8$/i, '').toUpperCase(), bytes = game.read(f.path), s = decodeSample(bytes), e = numbers(effects, file), v = numbers(voices, file), who = known(file, e[0]), listed = e.length + v.length > 0;
     write({ folder: `sound.${slug(file)}`, entry: entryOf(file), name: who.name, wav: s.wav, seconds: s.samples / s.rate, kind: 'effect', category: 'sound-effect', basis: 'file name and sound lists of MK2.EXE', order: who.kind,
-      note: `Decoded from ${f.path}: signed 8-bit samples at ${s.rate} Hz, written as a WAV file without any other change. ${listed ? `The program lists it as ${[e.length && `sound ${e.join(', ')}`, v.length && `voice ${v.join(', ')}`].filter(Boolean).join(' and ')}.` : 'The program does not list this file, so the game may never play it.'} ${who.when ? `It is played ${who.when}. ` : ''}Name ${who.status}: ${HOW[who.status]}.`,
+      note: `Decoded from ${f.path}: signed 8-bit samples at ${s.rate} Hz, written as a WAV file without any other change. ${listed ? `The program lists it as ${[e.length && `sound ${e.join(', ')}`, v.length && `voice ${v.join(', ')}`].filter(Boolean).join(' and ')}.` : 'The program does not list this file, so the game may never play it.'} ${who.when ? `It is played ${who.when}. ` : ''}${who.note ? `${who.note} ` : ''}Name ${who.status}: ${HOW[who.status]}.`,
       source: { source_file: f.path, source_sha256: sha(bytes), sound_numbers: e, voice_numbers: v, listed }, status: { samples: 'proven', name: who.status }, tags: ['audio', who.kind] });
   }
   const songs = new Map();
