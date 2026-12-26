@@ -153,7 +153,8 @@ belongs to a move is read from its routine or from its animation table (proven);
 - **Landings.** `*.022-landing` and `*.026-landing` show pictures of the jump again, as the program does (0x7e628, 0x7e49c). They are not counted as new pictures.
   The flips are written out for the 40 ticks in the air.
 - **Travel** (`travel`): pixels per tick of a screen 320 wide. One unit of the game is 0.8 pixels across and 0.78 down. The pictures do not include this movement.
-  `position.moves_object_by` is something else: what the animation table itself moves. A negative `gravity` means that the move gets faster.
+  `position.moves_object_by` is something else: what the animation table itself moves. When another move
+  follows, the height is left out of it, because the program puts the fighter on the ground again (`height_of_the_table` keeps the value). A negative `gravity` means that the move gets faster.
   Not given: Sindel's take-off, which ends at a height and not after a time.
 - **Events**: shouts by the kind of voice (0x70b72, 0x70dae), sounds of the fighter (0x71300), general sounds (0x70818), and the start of a projectile. Where the program takes
   one of several sounds at random, the first stands there and `sound_codes` lists all. Sounds that need a hit are left out. The flips also call sounds 0xc0 and 0xc1;

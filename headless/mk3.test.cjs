@@ -218,7 +218,7 @@ test('the light on the rails goes off with the lamps, and every stage says what 
   assert.deepEqual([...darken(Buffer.from([255, 255, 0, 255]), 64)], [125, 125, 0, 255]);
 });
 
-const { FACTS, ruleOf, tickOf, travelOf, finishersOf, factsOf } = require('./mk3-facts.cjs'), { chainsOf } = require('./mk3-chains.cjs'), { playFor } = require('./mk3-animations.cjs');
+const { FACTS, ruleOf, tickOf, travelOf, finishersOf, movedBy, factsOf } = require('./mk3-facts.cjs'), { chainsOf } = require('./mk3-chains.cjs'), { playFor } = require('./mk3-animations.cjs');
 
 test('the last picture of a part stays longer, a loop is written out, and the parts keep their first step', () => {
   const play = { steps: [{ ticks: 3, n: 1 }, { ticks: 3, n: 2 }], loop: { start: 0, end: 1 } };
@@ -264,6 +264,12 @@ test('a move knows its start, end, follow-up, sounds and projectile', () => {
   assert.deepEqual([x.move.starts, x.move.ends, x.move.next, x.move.playback, x.move.length_ticks], ['standing', 'standing', 'kano.000', 'once', 10]);
   assert.deepEqual(x.events.map(e => [e.tick, e.name, e.sound_code, e.sound]), [[0, 'Sound of the move', 504, 'mk3:sound:504'], [3, 'Sound of the move', 507, undefined], [6, 'Projectile starts', undefined, undefined]]);
   assert.equal(x.status.states, 'estimated');
+});
+
+test('a fighter stands on the ground again when another move follows', () => {
+  assert.deepEqual(movedBy({ x: 12, y: 23 }, 'sonya.000'), { by: [12, 0], status: 'estimated', height_of_the_table: 23 });
+  assert.deepEqual(movedBy({ x: 12, y: 23 }, undefined), { by: [12, 23], status: 'proven' });
+  assert.deepEqual(movedBy(undefined, 'x'), { by: [0, 0], status: 'proven' });
 });
 
 test('the readings are well formed', () => {

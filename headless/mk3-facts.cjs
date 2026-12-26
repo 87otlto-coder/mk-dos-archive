@@ -81,6 +81,12 @@ function finishersOf({ id, folder, stepFolder }, facts = FACTS) {
     .filter(f => f.steps.some(s => s.bundle === folder)).map(f => ({ ...f, status: 'estimated', basis: `order in which the routine at ${f.code} starts the animations; the other fighter plays the animation with this number from the own file` }));
 }
 
+/** How far a piece leaves the fighter from where they stood. When another move follows, the program puts the fighter on the ground again, so the height does not stay. */
+function movedBy(end, next) {
+  const { x = 0, y = 0 } = end ?? {};
+  return next && y ? { by: [x, 0], status: 'estimated', height_of_the_table: y } : { by: [x, y], status: 'proven' };
+}
+
 /** Everything about one piece: what goes into `move`, and the events. */
 function factsOf({ rule, fighter, slot, parts, spans, steps, calls = [], loops, chains, folderOf, slotFolder, stepFolder = slotFolder, id, folder, game, own, soundOf, thing }, facts = FACTS) {
   const clock = clockOf(steps, 0), about = { game, fighter, own, clock, spans, steps, soundOf, facts }, events = (rule.events ?? []).map(e => eventOf(e, about)).filter(Boolean);
@@ -92,4 +98,4 @@ function factsOf({ rule, fighter, slot, parts, spans, steps, calls = [], loops, 
     ...(rule.throw ? { other_side: { animation: 38 + fighter, title: `Being thrown ${fighter + 1}`, status: 'proven', basis: 'table at 0x98283: the other fighter plays this animation from the own file' } } : {}), ...(rule.code ? { code: rule.code } : {}) };
   return { move, status: { states: move.starts ? 'estimated' : 'unknown', next: move.next ? 'estimated' : 'unknown', purpose: move.starts ? 'estimated' : 'unknown' }, events: events.sort((a, b) => a.tick - b.tick) };
 }
-module.exports = { FACTS, ruleOf, voiceOf, tickOf, travelOf, followUps, finishersOf, factsOf };
+module.exports = { FACTS, ruleOf, voiceOf, tickOf, travelOf, followUps, finishersOf, movedBy, factsOf };
