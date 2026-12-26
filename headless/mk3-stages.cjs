@@ -12,6 +12,7 @@
  * are mirrored for that, and how many ragged pixels at each end are left out; they are chosen so that no single thing is in them. This part is ours, the program never shows it.
  */
 const { composedScene } = require('./mk1-stage-export.cjs');
+const { fighterPlaces } = require('./mk3-moves.cjs');
 const VIEW = { width: 320, height: 200 }, LIMITS = 0xbf760, WORLD_TO_SCREEN = 0.8, HZ = 60;
 const run = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const lcm = (a, b) => { const g = (x, y) => (y ? g(y, x % y) : x); return (a / g(a, b)) * b; };
@@ -178,11 +179,13 @@ function writeFall({ stage, record, palette, write, objects, startCamera, right 
     ...run(0, p.count - 1).map(i => ({ number: -1, picture: { width: thing.width, height: thing.height, rgba: thing.images[(Math.trunc(tick / thing.wait) + i) % thing.images.length] }, x: first + i * p.step, y: bottom }))].map(i => (i.layer !== undefined && stage.layers[i.layer][1] !== 100 && !f.floors ? { ...i, x: i.x - (stage.layers[i.layer][1] ? Math.trunc((camera * 100) / stage.layers[i.layer][1]) : 0) + camera } : i));
   const camera = f.floors ? 0 : startCamera, pictures = [...stage.shaft.pictures], end = f.depth - 200, ticks = 2, down = Math.ceil(end / ((f.speed * ticks * 200) / 256)), frames = [...run(0, down).map(i => Math.min(end, Math.trunc((i * f.speed * ticks * 200) / 256))), ...run(1, 45).map(() => end)];
   const note = `${f.note} The pictures, their places and the speed of ${f.speed} are read from the program, also the colours and the number of ${f.blades ? 'blades' : 'spikes'}. The exact place of the ${f.blades ? 'blades' : 'spikes'} is estimated: in the game it depends on where the fighter falls.`, status = { placement: 'estimated', files: pictures };
-  write('8-fall', f.title, frames.map((top, i) => drawLayout(scene(camera, i * ticks), record, palette, { left: camera, top, width: 320, height: 200 })), VIEW, ticks, { ...status, note: `${note} The fighter is left out.`, extra: { camera_speed: f.speed, vertical_scale: 200 / 256 } });
+  write('09-fall', f.title, frames.map((top, i) => drawLayout(scene(camera, i * ticks), record, palette, { left: camera, top, width: 320, height: 200 })), VIEW, ticks, { ...status, note: `${note} The fighter is left out.`, extra: { camera_speed: f.speed, vertical_scale: 200 / 256 } });
   const box = f.floors ? { left: 0, top: 0, width: 320, height: f.depth } : { left: 0, top: 0, width: right + 320, height: f.depth };
-  write('9-shaft', f.floors ? 'All floors in one tall picture' : 'The whole shaft in one tall picture', [drawLayout(f.floors ? scene(camera, 0) : carryOn(stage, scene(camera, 0), record, box).items, record, palette, box)], box, 60, { ...status, arrangement: 'authored', note: `${note} The game never shows all of it at once.${f.floors ? '' : ' At the top the far walls were carried on at the sides with mirrored pieces.'}` });
+  write('10-shaft', f.floors ? 'All floors in one tall picture' : 'The whole shaft in one tall picture', [drawLayout(f.floors ? scene(camera, 0) : carryOn(stage, scene(camera, 0), record, box).items, record, palette, box)], box, 60, { ...status, arrangement: 'authored', note: `${note} The game never shows all of it at once.${f.floors ? '' : ' At the top the far walls were carried on at the sides with mirrored pieces.'}` });
 }
 
+/** The views that fighters can be put into. */
+const FULL_VIEWS = /^\d+-(whole|start)/;
 function writeStages({ game, writeBundle, classify, used, objects = new Map() }) {
   const record = n => { used.add(n); return game.record(n); };
   STAGES.forEach((stage, index) => {
@@ -192,15 +195,15 @@ function writeStages({ game, writeBundle, classify, used, objects = new Map() })
     const facts = { camera: { start: startCamera, left: 0, right, unit: 'screen pixels', status: stage.floor === null ? 'estimated' : 'proven' }, floor_line: stage.at[1], ...cameraFacts(stage, record, right), ...(CHANGES[stage.id] ? { uppercut_leads_to: `mk3:stage:${CHANGES[stage.id]}` } : {}) };
     const write = (part, title, images, box, ticks, { loops, order = 'proven', placement = 'proven', colours = 'proven', note = '', arrangement, extra = {}, scene, target = entry, own = object, files = pictures, folder } = {}) => writeBundle({ kind: 'stages', object: own, entry: target, folder: folder ?? `stage.${stage.id}.${part}`, title, images, width: box.width, height: box.height, ticks, anchor: [0, 0], palettes: [name], loop: loops ? { enabled: true, verified: true, start: 0 } : undefined, scene,
       status: { pixels: 'proven', order, colours, ...(arrangement ? { arrangement } : {}), ...(images.length > 1 || extra.composed_scene ? { timing: 'estimated' } : {}), placement, name: 'estimated' }, source: { part: 'stages', file: 'DATA.MK3', pictures: files },
-      note: `Built from DATA.MK3 with the places, scroll speeds and drawing order that the program uses for this stage. ${note} It was not compared with a running game. The name of the stage is the one players use; the file has no names.`, extra: { ...facts, ...extra } });
+      note: `Built from DATA.MK3 with the places, scroll speeds and drawing order that the program uses for this stage. ${note} It was not compared with a running game. The name of the stage is the one players use; the file has no names.`, extra: { ...facts, ...(FULL_VIEWS.test(part) ? { fighter_places: fighterPlaces(game, index, /whole/.test(part) ? -startCamera : 0) } : {}), ...extra } });
     const view = { left: 0, top: 0, ...VIEW }, at = (camera, options) => drawLayout(layout(stage, record, camera, options), record, palette, view);
 
     // the start view, with everything that moves as a separate layer
     const items = layout(stage, record, startCamera), alive = movers.length > 0, living = (layers, box, ticks) => ({ ...sceneOf(layers, record, palette, box, ticks) }), scened = ticks => ({ composed_scene: 'scene/scene.json', loop_ticks: ticks });
     const chance = stage.alternative ? ' The moments when the lamps go off are random in the game; the ones here are ours.' : '', movingNote = `The moving pieces are separate layers with the waits read from the program.${chance}`;
-    if (alive || stage.posts) { const { first, ...scene } = living(items, view, alive ? loop : 60); write('1-start', 'Start view', [first], VIEW, 60, { scene, order: chance ? 'estimated' : 'proven', note: alive ? movingNote : 'Nothing moves in this view.', extra: scened(alive ? loop : 60) }); }
-    else write('1-start', 'Start view', [at(startCamera)], VIEW, 60, { note: 'Nothing moves in this view.' });
-    if (alive || stage.posts) write('2-start-still', 'Start view without the moving pieces', [drawLayout(layout(stage, record, startCamera, { still: true }).filter(i => !i.front), record, palette, view)], VIEW, 60, { note: 'The moving pieces and the things in front of the fighters are left out.' });
+    if (alive || stage.posts) { const { first, ...scene } = living(items, view, alive ? loop : 60); write('03-start', 'Start view', [first], VIEW, 60, { scene, order: chance ? 'estimated' : 'proven', note: alive ? movingNote : 'Nothing moves in this view.', extra: scened(alive ? loop : 60) }); }
+    else write('03-start', 'Start view', [at(startCamera)], VIEW, 60, { note: 'Nothing moves in this view.' });
+    if (alive || stage.posts) write('04-start-still', 'Start view without the moving pieces', [drawLayout(layout(stage, record, startCamera, { still: true }).filter(i => !i.front), record, palette, view)], VIEW, 60, { note: 'The moving pieces and the things in front of the fighters are left out.' });
 
     // the whole stage at the start place of the camera, as wide as the camera can go; layers that are too short are carried on
     const wide = { left: -startCamera, top: 0, width: right + 320, height: 200 }, trainOver = box => ({ ticks: Math.ceil((box.width + record(stage.train.picture).width) / stage.train.speed), from: box.left - record(stage.train.picture).width });
@@ -211,21 +214,21 @@ function writeStages({ game, writeBundle, classify, used, objects = new Map() })
     const wideStatus = { placement: 'estimated', arrangement: 'authored' };
     if (alive) {
       const ticks = loop, { first, ...scene } = living(stage.train ? withTrain(whole.items, wide, ticks, ticks - trainOver(wide).ticks) : whole.items, wide, ticks);
-      write('3-whole', 'Whole stage, moving', [first], wide, 60, { ...wideStatus, scene, order: chance ? 'estimated' : 'proven', note: `${wideNote} ${movingNote}${stage.train ? ' The train passes here once in every round of the loop; in the game it only comes in the finishing move of this stage.' : ''}`, extra: { ...wideExtra, ...scened(ticks) } });
+      write('01-whole', 'Whole stage, moving', [first], wide, 60, { ...wideStatus, scene, order: chance ? 'estimated' : 'proven', note: `${wideNote} ${movingNote}${stage.train ? ' The train passes here once in every round of the loop; in the game it only comes in the finishing move of this stage.' : ''}`, extra: { ...wideExtra, ...scened(ticks) } });
     }
-    write('3-whole-still', alive ? 'Whole stage without the moving pieces' : 'Whole stage', [drawLayout((alive ? stillWhole : whole).items, record, palette, wide)], wide, 60, { ...wideStatus, note: `${wideNote}${alive ? ' The moving pieces and the things in front of the fighters are left out.' : ' We found nothing that moves on this stage.'}`, extra: wideExtra });
+    write('02-whole-still', alive ? 'Whole stage without the moving pieces' : 'Whole stage', [drawLayout((alive ? stillWhole : whole).items, record, palette, wide)], wide, 60, { ...wideStatus, note: `${wideNote}${alive ? ' The moving pieces and the things in front of the fighters are left out.' : ' We found nothing that moves on this stage.'}`, extra: wideExtra });
 
     // a ride from the left end to the right end; the speed is ours
     const stops = run(0, Math.floor(right / 4)).map(i => i * 4);
-    write('4-ride', 'Camera ride from left to right', stops.map((c, i) => at(c, { tick: i * 2 })), VIEW, 2, { order: 'estimated', note: 'The ride and its speed (2 pixels each tick) are ours, to show the scroll speeds of the layers.' });
-    if (stage.alternative) { layout(stage, record, 0, { dark: true }); write('5-dark', `Start view, ${stage.alternative.title.toLowerCase()}`, [at(startCamera, { dark: true })], VIEW, 60, { note: stage.alternative.note, files: [stage.alternative.picture] }); }
+    write('05-ride', 'Camera ride from left to right', stops.map((c, i) => at(c, { tick: i * 2 })), VIEW, 2, { order: 'estimated', note: 'The ride and its speed (2 pixels each tick) are ours, to show the scroll speeds of the layers.' });
+    if (stage.alternative) { layout(stage, record, 0, { dark: true }); write('06-dark', `Start view, ${stage.alternative.title.toLowerCase()}`, [at(startCamera, { dark: true })], VIEW, 60, { note: stage.alternative.note, files: [stage.alternative.picture] }); }
     if (stage.train) {
       const once = trainOver(view).ticks, ticks = loop * Math.ceil(once / loop), { first, ...scene } = living(withTrain(items, view, ticks, 60), view, ticks);
-      write('6-train', 'Start view with the train passing', [first], VIEW, 60, { scene, order: 'estimated', note: `The train moves 6 pixels each step, read from the program. In the game it comes only in the finishing move of this stage; the wait before it and the repeating are ours.${chance}`, files: [stage.train.picture], extra: scened(ticks) });
+      write('07-train', 'Start view with the train passing', [first], VIEW, 60, { scene, order: 'estimated', note: `The train moves 6 pixels each step, read from the program. In the game it comes only in the finishing move of this stage; the wait before it and the repeating are ours.${chance}`, files: [stage.train.picture], extra: scened(ticks) });
     }
     // the darkening during a finishing move goes over everything, also over the pieces that move
     const darkFrames = [...run(0, 7).map(i => [i, DARK.of]), ...DARK.steps.map((v, i) => [8 + i, v]), ...run(15, 15 + 40).map(i => [i, DARK.steps.at(-1)])];
-    write('7-finisher', 'Start view going dark for a finishing move', darkFrames.map(([i, share]) => { const im = at(startCamera, { tick: i * DARK.ticks }); return share === DARK.of ? im : darken(im, share); }), VIEW, DARK.ticks, { order: chance ? 'estimated' : 'proven', note: `The program darkens all colours except those of the two fighters in seven steps to 56%. ${alive ? 'The moving pieces keep moving meanwhile. ' : ''}The length before and after the change is ours.`, extra: { colour_change: { what: 'all colours except the first two colour groups of both fighters', steps: DARK.steps, of: DARK.of, ticks_per_step: DARK.ticks, routine: '0x941c5', list: '0x7b371', status: 'proven' } } });
+    write('08-finisher', 'Start view going dark for a finishing move', darkFrames.map(([i, share]) => { const im = at(startCamera, { tick: i * DARK.ticks }); return share === DARK.of ? im : darken(im, share); }), VIEW, DARK.ticks, { order: chance ? 'estimated' : 'proven', note: `The program darkens all colours except those of the two fighters in seven steps to 56%. ${alive ? 'The moving pieces keep moving meanwhile. ' : ''}The length before and after the change is ours.`, extra: { colour_change: { what: 'all colours except the first two colour groups of both fighters', steps: DARK.steps, of: DARK.of, ticks_per_step: DARK.ticks, routine: '0x941c5', list: '0x7b371', status: 'proven' } } });
     if (stage.fall) writeFall({ stage, record, palette, write, objects, startCamera, right });
 
     // every picture on its own
@@ -242,7 +245,7 @@ function writeStages({ game, writeBundle, classify, used, objects = new Map() })
       const width = Math.max(...m.frames.map(n => record(n).width)), height = Math.max(...m.frames.map(n => record(n).height)), box = { width, height };
       write(`moving-${i}`, m.title, stepsOf(m).map(([k]) => drawLayout([{ number: m.frames[k], x: 0, y: 0 }], record, palette, box, false)), box, stepsOf(m).map(s => s[1]), { target: `${entry}:layers`, own: `${object}, layers`, loops: true, note: 'The waits are read from the program.', files: m.frames });
     });
-    classify(entry, 'stage', 'stage setup code of MK3.EXE'); classify(`${entry}:layers`, 'stage', 'stage setup code of MK3.EXE');
+    classify(entry, 'level', 'stage setup code of MK3.EXE'); classify(`${entry}:layers`, 'level', 'stage setup code of MK3.EXE');
   });
 }
 module.exports = { STAGES, CHANGES, DARK, layout, carryOn, sceneOf, darken, cameraFacts, drawLayout, writeStages, stepsOf, HZ };

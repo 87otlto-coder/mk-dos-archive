@@ -92,7 +92,7 @@ test('a movie repeats earlier bytes and changes only its window', () => {
 // ---- animations, stages, sounds and the page, all on made-up data ----------------------------------------------------------------------
 {
   const { slotsOf, partsOf, playParts, drawSteps } = require('./mk3-animations.cjs');
-  const { drawLayout, layout, stepsOf } = require('./mk3-stages.cjs'), { splitWaves, samplesOf, oggSeconds } = require('./mk3-sounds.cjs'), { groupFor } = require('./mk3-bridge-export.cjs'), { clothes } = require('./mk3-game.cjs'), { checkSecondColours } = require('./mk3-sprite-export.cjs');
+  const { drawLayout, layout, stepsOf } = require('./mk3-stages.cjs'), { splitWaves, samplesOf, oggSeconds } = require('./mk3-sounds.cjs'), { groupFor } = require('./mk3-bridge-export.cjs'), { FAMILIES, familyOf, moveFacts, groundOf, fighterPlaces } = require('./mk3-moves.cjs'), LIB = require('./mk3-library.json'), { clothes } = require('./mk3-game.cjs'), { checkSecondColours } = require('./mk3-sprite-export.cjs');
   const n = value => ({ kind: 'number', value }), p = entry => ({ kind: 'pointer', value: entry * 4 }), f = value => ({ kind: 'frame', value }), move = (x, y) => n(((y << 16) | (x & 0xffff)) >> 0);
 
   test('an animation table gives its starts, pieces, loop and places', () => {
@@ -160,6 +160,24 @@ test('a movie repeats earlier bytes and changes only its window', () => {
     assert.equal(groupFor('mk3:stage:bank').group.name, 'Stages');
     assert.equal(groupFor('mk3:music:5', 'music').group.name, 'Music');
     assert.equal(groupFor('mk3:words').order, 400);
+  });
+
+  test('a move gets its family from the library, its title or its number', () => {
+    assert.equal(familyOf(8, 'Uppercut'), 'Punches');
+    assert.equal(familyOf(88, 'Fatality 2: giant boot'), 'Win and fatality');
+    assert.equal(familyOf(40, 'Thrown by Jax'), 'Thrown and held');
+    assert.equal(familyOf(4, 'Grab and punch', 'Block and throw'), 'Block and throw');
+    assert.equal(familyOf(90, 'Something new'), 'Special moves');
+    assert.throws(() => familyOf(4, 'Grab', 'Grabs'), /no family is called Grabs/);
+    assert.deepEqual([0, 1, 8].map(slot => moveFacts({ slot, title: '', loops: slot < 2 }).action), ['idle', 'walk', undefined]);
+    assert.equal(moveFacts({ slot: 0, title: '', loops: false, rest: -1 }).action, undefined);
+    for (const list of [LIB.common, ...Object.values(LIB.own)]) for (const [slot, plan] of Object.entries(list)) if (plan && plan.title) assert.ok(FAMILIES.includes(familyOf(Number(slot), plan.title, plan.family)));
+  });
+
+  test('fighters start at the sides of the view, on the ground line of the stage', () => {
+    const game = { u32: at => (at === 0xd1c60 + 8 ? 0x5000 : assert.fail()), u16: at => ({ 0x5002: 0, 0x5004: 247, [0x4b443 + 6]: 144 })[at] };
+    assert.deepEqual(fighterPlaces(game, 2, -100).map(p => [p.who, p.position, p.facing]), [['Player 1', [177, 193], 'right'], ['Player 2', [342, 193], 'left']]);
+    assert.equal(groundOf(game, 3), 112);
   });
 }
 

@@ -2,6 +2,7 @@
 /** The fighters of MK3 with every move, and the pictures of MISC.FTR and STANCES.FTR that all fighters share. */
 const { slotsOf, partsOf, playParts, drawSteps } = require('./mk3-animations.cjs');
 const { hex, wearerOfChange } = require('./mk3-game.cjs');
+const { moveFacts, groundOf } = require('./mk3-moves.cjs');
 const LIB = require('./mk3-library.json');
 
 const STANCE_WAITS = 0x4aeda, WALK = 0x4af88, WALK_BACK = 0x4afd0, GUESS = 4, PLAYABLE = 15;
@@ -32,7 +33,7 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
   const usedBy = steps => uniq(steps.flatMap(s => [s.main, s.second]).filter(n => n !== null));
 
   /** Writes some steps. `screenOf(frame)` gives the colours for a picture, `colours` says how sure they are. */
-  const write = ({ file, steps, calls = [], loop, screenOf, neither, colours = 'proven', colourBasis, order = 'proven', waitsRead, object, entry, folder, title, note = '', category, slots, fighter, home, body, input, projectile, nameBasis, variantOf, separate, flash }) => {
+  const write = ({ file, steps, calls = [], loop, screenOf, neither, colours = 'proven', colourBasis, order = 'proven', waitsRead, object, entry, folder, title, note = '', category, slots, fighter, home, body, input, projectile, nameBasis, variantOf, separate, flash, family, rest }) => {
     const names = new Set(), cache = new Map();
     let unknown = 0;
     const pictureOf = n => {
@@ -48,8 +49,8 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
       status: { pixels: 'proven', order: separate ? 'unknown' : order, colours: sure, ...(many || flash ? { timing: 'estimated' } : {}), placement: 'proven', name: 'estimated' }, source: { part: 'sprites', file: `${file.name}.FTR`, animations: slots, pictures: usedBy(steps) },
       note: `Decoded from ${file.name}.FTR. ${separate ? 'These are separate pictures and not an animation: the program picks one of them.' : `The frame order is ${order === 'proven' ? 'read from the animation table of the file' : 'the order in the file, because no animation shows these pictures'}.`} Colours ${sure}: ${colourBasis ?? 'the program loads these colour tables for this fighter and this kind of picture'}.${unknown ? ` ${unknown} pixels use a colour that none of these tables fills; they are black here.` : ''}${many ? ` Timing: ${basis}.` : ''}${note ? ` ${note}` : ''} The name is our reading${nameBasis ? `: ${nameBasis}` : ''}.`,
       extra: { ...(unknown ? { unfilled_pixels: unknown } : {}), ...(variantOf ? { colour_variant: { of: variantOf, colours: 'player 2', status: 'proven', basis: 'second entry of the colour lists at 0xd176c; the program loads it for one of the players when both choose the same fighter' } } : {}), ...(flash ? { timing: { status: 'estimated', basis: 'waits read from the program; not compared with a running game' }, colour_change: { what: 'the colours of the word', tables: flash.tables, ticks_per_step: flash.ticks, times: flash.times, routine: flash.routine, status: 'proven' } } : many ? { timing: { status: 'estimated', basis } } : {}), ...(home ?? {}),
-        ...(fighter !== undefined ? { move: { fighter: LIB.fighters[fighter].name, animations: slots, ...(input ? { input, input_status: 'proven', input_basis: 'button table of the program; the names of the buttons are the ones of the game' } : {}), ...(projectile ? { projectile_start: { offset: [Math.round(projectile[0] * 0.8), Math.round(projectile[1] * 0.78)], status: 'proven', basis: 'distance between the fighter and the projectile object in the program, both seen from their own anchor' } } : {}) } } : {}),
-        ...(body ? { facing: { drawn: 'right', status: 'estimated', basis: 'seen in the pictures', mirror: true }, position: { placement_offset: [0, body.ground], status: { origin: 'proven', placement_offset: 'estimated' }, basis: 'the anchor is the object position of the game; placement_offset is the lowest pixel of the fighting stance below it' } } : {}),
+        ...(fighter !== undefined ? { move: { fighter: LIB.fighters[fighter].name, animations: slots, ...(body ? moveFacts({ slot: slots[0], title, own: family, loops: !!loop && many, rest }) : {}), ...(input ? { input, input_status: 'proven', input_basis: 'button table of the program; the names of the buttons are the ones of the game' } : {}), ...(projectile ? { projectile_start: { offset: [Math.round(projectile[0] * 0.8), Math.round(projectile[1] * 0.78)], status: 'proven', basis: 'distance between the fighter and the projectile object in the program, both seen from their own anchor' } } : {}) } } : {}),
+        ...(body ? { facing: { drawn: 'right', status: 'estimated', basis: 'seen in the pictures', mirror: true }, position: { placement_offset: [0, body.ground], status: { origin: 'proven', placement_offset: 'proven' }, basis: 'the anchor is the object position of the game; placement_offset goes from there to the ground line and was read from the table at 0x4b443. One value serves every move.' } } : {}),
         steps: steps.map(s => ({ x: s.x, y: s.y, flipped: s.flipped, ...(s.upsideDown ? { upside_down: true } : {}), ticks: s.ticks, ...(s.sx || s.sy ? { second_object: { x: s.sx, y: s.sy } } : {}) })),
         sounds: calls.filter(x => x.sound !== undefined).map(x => ({ step: Math.min(x.step, steps.length - 1), ...(fighter !== undefined ? voiceOf(fighter, x.sound) : { own_sound: x.sound }) })), routines: calls.filter(x => x.routine !== undefined).map(x => ({ step: Math.min(x.step, steps.length - 1), number: x.routine })) } });
     classify(entry, category, `animation tables of ${file.name}.FTR`);
@@ -70,12 +71,11 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
   };
   /** Pictures that are alternatives: each stands for itself. */
   const single = (steps, i) => [{ ...steps[i], x: 0, y: 0, flipped: false, upsideDown: false }];
-  const lowest = (picture, y) => { for (let r = picture.height - 1; r >= 0; r--) for (let x = 0; x < picture.width; x++) if (picture.rgba[(r * picture.width + x) * 4 + 3]) return y + picture.y + r + 1; return 0; };
 
   const writeFighter = (own, alternate = false) => {
     const file = game.file(own.file), f = own.n, starts = slotsOf(file.table), base = `mk3:${own.id}`, entry = alternate ? `${base}-p2` : base, id = alternate ? `${own.id}-p2` : own.id, name = alternate ? `${own.name}, player 2` : own.name;
-    const variantOf = alternate ? base : own.colour_variant_of, category = own.boss ? 'boss' : 'fighter', taken = new Map();
-    const stance = pieces(file, starts, 0, f, LIB.common[0])[0], standing = game.paint(file.frames[stance.steps[0].main], game.fighterScreen(f, { group: 15, type: 0, slot: 0 })), body = { ground: lowest(standing, 0) };
+    const variantOf = alternate ? base : own.colour_variant_of, category = own.boss ? 'boss' : 'player', taken = new Map();
+    const body = { ground: groundOf(game, f) };
     starts.forEach((at, slot) => {
       if (at === null || slot > (own.last ?? Infinity)) return;
       if (slot && at === starts[0]) return;                                                            // a filler: the same animation as the stance
@@ -95,7 +95,7 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
         }, changing = frames.slice();
         if (slot === 72) p.steps.reverse();                                                              // the program plays the change back from the end of the table (0x5d4c1)
         if (alternate && !frames.some(n => CLOTHES.includes(file.frames[n].type))) continue;      // these pictures do not use the clothes
-        const shared = { file, screenOf, waitsRead: p.waitsRead, colours: plan.colours ?? 'proven', colourBasis: plan.colour_basis, category: objectName ? 'effect' : category, slots: [slot], fighter: f, body: objectName ? undefined : body, input: plan.input, projectile: plan.projectile, note: alternate && morph !== undefined ? 'The program has only one set of change colours for each fighter, made for the first clothes, so a few parts do not fit the second clothes. That is how the game data is.' : '', nameBasis: plan.name_basis, variantOf,
+        const shared = { file, screenOf, waitsRead: p.waitsRead, colours: plan.colours ?? 'proven', colourBasis: plan.colour_basis, category: objectName ? 'effect' : category, slots: [slot], fighter: f, body: objectName ? undefined : body, input: plan.input, family: plan.family, rest: p.n ? -1 : slot, projectile: plan.projectile, note: alternate && morph !== undefined ? 'The program has only one set of change colours for each fighter, made for the first clothes, so a few parts do not fit the second clothes. That is how the game data is.' : '', nameBasis: plan.name_basis, variantOf,
           object: objectName ? `${name} ${objectName.replace(/-/g, ' ')}` : name, entry: objectName ? `${entry}-${objectName}` : entry };
         const number = `${id}.${String(slot).padStart(3, '0')}`, full = `${title}${plan.morph ? ` ${LIB.fighters[morph].name}` : ''}${/^Being thrown$/.test(title) ? ` ${slot - 37}` : ''}`;
         if (plan.alternatives) { p.steps.forEach((_, i) => write({ ...shared, steps: single(p.steps, i), folder: `${number}-${p.n + 1}-${i + 1}`, title: `${full}, picture ${i + 1}` })); continue; }
@@ -117,7 +117,7 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
         const frames = usedBy(p.steps), copy = frames.every(n => seenBy.get(game.unpacked(file.frames[n]).key) !== undefined && seenBy.get(game.unpacked(file.frames[n]).key) !== 'STANCES');
         if (copy) { claim(file, frames); continue; }
         write({ file, steps: p.steps, calls: p.calls, loop: p.loop, waitsRead: false, screenOf: fr => game.fighterScreen(f, { group: 15, type: fr.type, slot: kind?.[2] === 14 ? 13 : 0 }), object: own.name, entry: `mk3:${own.id}`, folder: `${own.id}.stances-${String(slot).padStart(3, '0')}${p.n ? `-${p.n + 1}` : ''}`,
-          title: `${kind?.[3] ?? `Ending pose ${slot}`}${p.n ? `, part ${p.n + 1}` : ''}`, category: own.boss ? 'boss' : 'fighter', slots: [slot], fighter: f, body: bodies.get(f), note: 'This version comes from the file with stances, victory poses and runs of all fighters.' });
+          title: `${kind?.[3] ?? `Ending pose ${slot}`}${p.n ? `, part ${p.n + 1}` : ''}`, category: own.boss ? 'boss' : 'player', slots: [slot], fighter: f, body: bodies.get(f), rest: -1, family: kind ? (kind[2] === 31 || kind[2] === 48 ? 'Stand and move' : 'Win and fatality') : 'Win and fatality', note: 'This version comes from the file with stances, victory poses and runs of all fighters.' });
       }
     });
   };
