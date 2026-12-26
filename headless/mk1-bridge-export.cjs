@@ -3,11 +3,13 @@
 /**
  * Write everything that can be decoded from the original MS-DOS Mortal Kombat 1 as ScummBucketBridge bundles.
  *
- *   node headless/mk1-bridge-export.cjs --game <folder with MK1.EXE> --out <new folder> [--fighter KANO | --grouped] [--replace]
+ *   node headless/mk1-bridge-export.cjs --game <folder with MK1.EXE> --out <new folder> [--fighter KANO | --grouped]
+ *        [--sound-set <gm.dls>] [--no-music] [--replace]
  *
  * Result: <out>/bundles/<name>/{bundle.json|sound.json, ...}, <out>/bundles/classification.json, <out>/export_summary.json
  * and <out>/COVERAGE.md. With --fighter only that fighter's own sequences are written, with --grouped only the assets that
  * mk1-classification.json already puts in a group.
+ * The songs inside the old sound drivers are played with the General MIDI set of Windows; --sound-set takes another DLS file.
  * The game folder is only read. The output holds game art and must stay outside Git; the command refuses a folder inside one.
  */
 const fs = require('node:fs'), path = require('node:path');
@@ -18,6 +20,8 @@ const { loadGame } = require('./mk1-game.cjs');
 const { readStage } = require('./mk1-stages.cjs');
 const { writeStage, writeStagePieces, layerNote } = require('./mk1-stage-export.cjs');
 const { moveFacts, groundOf, groundRule, drawnFacing, groupOf, orderOf } = require('./mk1-facts.cjs');
+const { loadSoundSet } = require('./dls-synth.cjs');
+const { writeExtraAudio, extraAudioText, copiesText, FACTS: LEFT } = require('./mk1-extra-audio.cjs');
 const LIB = require('./mk1-bridge-library.json');
 
 const GAME = 'Mortal Kombat', EDITION = 'MS-DOS';
@@ -27,14 +31,15 @@ const base = file => path.posix.basename(file).replace(/\.[^.]+$/, '');
 const uniq = list => [...new Set(list)];
 
 function parseArgs(argv) {
-  const out = { fighter: null, replace: false, grouped: false };
+  const out = { fighter: null, replace: false, grouped: false, music: true, 'sound-set': path.join(process.env.SystemRoot ?? 'C:/Windows', 'System32/drivers/gm.dls') };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--replace') out.replace = true;
     else if (argv[i] === '--grouped') out.grouped = true;
-    else if (['--game', '--out', '--fighter'].includes(argv[i]) && argv[i + 1]) out[argv[i].slice(2)] = argv[++i];
+    else if (argv[i] === '--no-music') out.music = false;
+    else if (['--game', '--out', '--fighter', '--sound-set'].includes(argv[i]) && argv[i + 1]) out[argv[i].slice(2)] = argv[++i];
     else throw new Error(`unknown or incomplete option ${argv[i]}`);
   }
-  if (!out.game || !out.out) throw new Error('usage: node headless/mk1-bridge-export.cjs --game <MK1 folder> --out <new folder> [--fighter KANO | --grouped] [--replace]');
+  if (!out.game || !out.out) throw new Error('usage: node headless/mk1-bridge-export.cjs --game <MK1 folder> --out <new folder> [--fighter KANO | --grouped] [--sound-set <gm.dls>] [--no-music] [--replace]');
   if (out.fighter && out.grouped) throw new Error('--fighter and --grouped cannot be used together');
   if (out.fighter) {
     out.fighter = out.fighter.toUpperCase();
@@ -54,6 +59,12 @@ async function main() {
   const game = await loadGame(args.game);
   checkTimer(game);
   const commit = commitOf();
+  let set = null;
+  if (args.music && !args.fighter) {
+    if (!fs.existsSync(args['sound-set'])) throw new Error(`no sound set at ${args['sound-set']}; give one with --sound-set or leave the driver songs out with --no-music`);
+    const bytes = fs.readFileSync(args['sound-set']);
+    set = { sounds: loadSoundSet(bytes), sha: sha(bytes), name: `${path.basename(args['sound-set'])}${/gm\.dls$/i.test(args['sound-set']) ? ', the General MIDI set that comes with Windows' : ''}` };
+  }
 
   // ---- colours -------------------------------------------------------------------------------------------------------
   const rules = LIB.palettes.map(r => ({ ...r, test: new RegExp(r.symbol) })), tables = new Map();
@@ -211,7 +222,7 @@ async function main() {
       const object = objectOf(items[0]), isFont = object.id.startsWith('font-'), together = items.length > 1 && (isFont || object.category !== 'prop');
       const note = 'No animation list for these pictures was found in the game data.';
       if (together) writeSteps({ object, folder: next(object.id), title: isFont ? 'Letters, numbers and signs' : titleOf(items[0]) ?? `${setOf(items[0])} pictures`, steps: items.map(o => ({ parts: [o] })), order: 'estimated', timing: guess('no animation list found'), note });
-      else for (const o of items) writeSteps({ object, folder: next(object.id), title: titleOf(o) ?? nameOf(o), steps: [{ parts: [o] }], order: 'proven', timing: guess('still picture') });
+      else for (const o of items) writeSteps({ object, folder: next(object.id), title: titleOf(o) ?? nameOf(o), steps: [{ parts: [o] }], order: 'proven', timing: guess('still picture'), note: LIB.notes?.[nameOf(o)] ?? '' });
     }
 
     // ---- stages and screens ------------------------------------------------------------------------------------------------
@@ -258,6 +269,7 @@ async function main() {
 
   // ---- music and sounds --------------------------------------------------------------------------------------------------------
   const sounds = [];
+  let extra = null;
   if (!args.fighter) {
     const { player, boon } = game.soundTables, end = game.code.at(-1).offset, callers = new Map(), names = new Map(), at = (t, i) => soundCode(game.u32(t.at + 4 * i));
     for (const [fn, t] of [['PLAYER_SOUND', player], ['BOONSND', boon]]) for (const c of literalCalls(game.exe, game.codeBase, end, game.codeAt(fn))) if (c.value < t.count) callers.set(at(t, c.value), uniq([...(callers.get(at(t, c.value)) ?? []), game.codeNear(c.at)]));
@@ -270,19 +282,22 @@ async function main() {
       if (wav.toString('latin1', 0, 4) !== 'RIFF' || fmt < 0 || data < 0) throw new Error(`${f.path} is not a WAV file`);
       const seconds = Math.min(wav.readUInt32LE(data + 4), wav.length - data - 8) / wav.readUInt32LE(fmt + 16);
       if (!wanted(`mk1:sound:${slug(id)}`, code)) continue;
+      const place = music ? LEFT.music[id.toUpperCase()] : null;
       const name = known?.[0] ?? `${music ? 'Music' : 'Sound'} ${id}`, folder = `${music ? 'music' : 'sound'}.${slug(id)}`, entry = `mk1:sound:${slug(id)}`, dir = path.join(bundles, folder);
       fs.mkdirSync(dir);
       fs.writeFileSync(path.join(dir, 'audio.wav'), wav);
       classify(entry, music ? 'music' : 'sound-effect', known ? `original function ${known[1]} in MK1.EXE` : music ? 'sound number and length' : 'sound table in MK1.EXE', code, !!known);
-      const why = known ? `The game function ${known[1]} plays it, and the English name is our reading of that function name.` : music ? 'Listed as music because of its number and length. That is estimated and was not checked by ear.' : `What it is used for is unknown, so it keeps its file name.${who.length ? ` Played by ${who.join(', ')}.` : ''}`;
+      const played = place ? ` MK1.EXE ${place.loops ? 'repeats it' : 'plays it once'} here: ${place.where}. That is ${place.status}${place.status === 'estimated' ? ': the place in the program is proven, what it means is our reading' : ''}.` : '';
+      const why = known ? `The game function ${known[1]} plays it, and the English name is our reading of that function name.` : music ? 'MK1.EXE treats the numbers 001 to 01F as music (0x27adc).' : `What it is used for is unknown, so it keeps its file name.${who.length ? ` Played by ${who.join(', ')}.` : ''}`;
       fs.writeFileSync(path.join(dir, 'sound.json'), JSON.stringify({
-        schema: 'soundbundle/1', id: entry, name, label: 'raw', note: `Original file ${f.path}, copied unchanged. ${why}${code === null ? ' The game program does not list this file.' : ''}`,
-        source: origin({ catalog_entry: entry, part: 'audio', source_file: f.path, sound_code: code, called_by: known ? uniq([known[1], ...who]) : who }),
+        schema: 'soundbundle/1', id: entry, name, label: 'raw', note: `Original file ${f.path}, copied unchanged. ${why}${played}${code === null ? ' The game program does not list this file.' : ''}`,
+        source: origin({ catalog_entry: entry, part: 'audio', source_file: f.path, sound_code: code, called_by: known ? uniq([known[1], ...who]) : who, ...(place ? { played_at: place } : {}) }),
         audio: { file: 'audio.wav', sha256: sha(wav), bytes: wav.length, seconds: Math.round(seconds * 1000) / 1000, kind: music ? 'music' : 'effect', voice: null },
         loop: null, status: { samples: 'proven', name: known || music ? 'estimated' : 'unknown' }, tags: ['audio', ...(music ? ['music'] : []), ...who],
       }, null, 2));
       sounds.push({ folder, name, file: f.path, seconds, music, named: !!known });
     }
+    extra = await writeExtraAudio({ game, bundles, origin, classify, wanted, set });
   }
   fs.writeFileSync(path.join(bundles, 'classification.json'), JSON.stringify({ schema: 1, rom_sha256: game.sha, asset_ids: 'stable', entries: classes }, null, 2));
 
@@ -299,18 +314,18 @@ async function main() {
   const total = k => Object.values(files).reduce((n, f) => n + f[k], 0), kinds = k => sequences.filter(s => s.kind === k);
   const label = (k, v) => sequences.filter(s => s.status[k] === v).length;
   const summary = { tool: TOOL, complete: true, tool_commit: commit, game: GAME, edition: EDITION, rom_sha256: game.sha, fighter: args.fighter, grouped_only: args.grouped, distinct_pictures: total('distinct_pictures'), bytes_used: total('bytes_used'), file_bytes: total('file_bytes'),
-    bundles: sequences.length + sounds.length, assets: Object.keys(classes).length, sprite_sequences: kinds('sprites').length, stage_pictures: kinds('stages').length, picture_files: kinds('pictures').length,
+    bundles: sequences.length + sounds.length + (extra?.sounds.length ?? 0), assets: Object.keys(classes).length, sprite_sequences: kinds('sprites').length, stage_pictures: kinds('stages').length, picture_files: kinds('pictures').length,
     colours: { proven: label('colours', 'proven'), estimated: label('colours', 'estimated'), unknown: label('colours', 'unknown') }, frame_order_estimated: label('order', 'estimated'), moves_joined_from_parts: sequences.filter(s => s.joined_parts > 1).length,
     waits_read: sequences.filter(s => s.wait_read).length, waits_guessed: sequences.filter(s => s.status.timing && !s.wait_read).length,
-    sound_files: sounds.length, music_files: sounds.filter(s => s.music).length, sounds_without_a_known_use: sounds.filter(s => !s.named && !s.music).length, files, sequences, sounds, skipped };
+    sound_files: sounds.length, music_files: sounds.filter(s => s.music).length, sounds_without_a_known_use: sounds.filter(s => !s.named && !s.music).length, unlisted_sounds: extra?.sounds.filter(s => !s.music).length ?? 0, driver_songs: extra?.sounds.filter(s => s.music).length ?? 0, files, sequences, sounds: [...sounds, ...(extra?.sounds ?? [])], extra_audio: extra?.report ?? null, skipped };
   fs.writeFileSync(path.join(target, 'export_summary.json'), JSON.stringify(summary, null, 2));
   if (!args.fighter && !args.grouped) fs.writeFileSync(path.join(target, 'COVERAGE.md'), coverageText(summary, game));
-  console.log(JSON.stringify({ out: target, ...summary, files: undefined, sequences: undefined, sounds: undefined, skipped: skipped.length }, null, 2));
+  console.log(JSON.stringify({ out: target, ...summary, files: undefined, sequences: undefined, sounds: undefined, extra_audio: undefined, skipped: skipped.length }, null, 2));
 }
 
 function coverageText(s, game) {
   const pct = (a, b) => (b ? `${(Math.floor((a / b) * 1000) / 10).toFixed(1)}%` : '-');
-  const samples = game.listing.find(f => /SAMPLES\.DAT$/i.test(f.path)), gaps = Object.entries(s.files).flatMap(([f, c]) => c.gaps.map(g => `${g.bytes} bytes at ${g.at} in ${base(f)}.GRA`));
+  const gaps = Object.entries(s.files).flatMap(([f, c]) => c.gaps.map(g => `${g.bytes} bytes at ${g.at} in ${base(f)}.GRA`));
   return `# Mortal Kombat 1 (MS-DOS): what the export covers
 
 Written by ${TOOL} ${s.tool_commit.slice(0, 7)}. Each picture is counted once. Colour variants are not counted as extra pictures.
@@ -322,7 +337,9 @@ Written by ${TOOL} ${s.tool_commit.slice(0, 7)}. Each picture is counted once. C
 | Sprite sequences and stills | ${s.sprite_sequences} |
 | Stage and screen pictures, with layers | ${s.stage_pictures} |
 | Title, biography and ending files | ${s.picture_files} |
-| Sound files | ${s.sound_files}, ${s.music_files} of them listed as music |
+| Sound files | ${s.sound_files}, ${s.music_files} of them music |
+| Unlisted sounds from SAMPLES.DAT | ${s.unlisted_sounds} |
+| Songs from the old sound drivers | ${s.driver_songs}, rendered by us |
 
 Colours: ${s.colours.proven} pictures or sequences proven, ${s.colours.estimated} estimated, ${s.colours.unknown} unknown.
 
@@ -330,11 +347,11 @@ Colours: ${s.colours.proven} pictures or sequences proven, ${s.colours.estimated
 
 - Picture data not decoded: ${gaps.length ? gaps.join('; ') : 'none'}.
 - ${[...game.tiles.values()].length - game.placed.size} stage blocks that no stage uses have unknown colours. They are shown in grey.
-- ${samples ? `SAMPLES.DAT (${samples.size} bytes) is not decoded. Its format and use are unknown.` : 'SAMPLES.DAT was not in the game folder.'}
+${extraAudioText(s.extra_audio)}
 - Speed: ${s.waits_read} sequences use waits read from the game program and ${s.waits_guessed} use a guess. None was compared with a running game.
 - Frame order: ${s.frame_order_estimated} sequences are ordered by the numbers in the original names, because no list for them was found.
 - Stages: the sky, scroll speeds, camera limits and moving pieces come from the game program. The speed of the camera ride is ours, and the camera's up and down movement is left out.
-- Sounds: ${s.sounds_without_a_known_use} sound files have no known use and keep their file names. Music is listed by number and length only.
+- Sounds: ${s.sounds_without_a_known_use} sound files have no known use and keep their file names. Music is what MK1.EXE treats as music, and where it plays is in the note of each piece.
 - English names are our reading of the original names.
 
 ## By picture file
@@ -342,6 +359,6 @@ Colours: ${s.colours.proven} pictures or sequences proven, ${s.colours.estimated
 | File | Pictures | Decoded |
 |---|---|---|
 ${Object.entries(s.files).sort().map(([f, c]) => `| ${base(f)}.GRA | ${c.distinct_pictures} | ${pct(c.bytes_used, c.file_bytes)} |`).join('\n')}
-`;
+${copiesText(s.extra_audio)}`;
 }
 main().catch(error => { console.error(`MK1 bridge export failed: ${error.stack}`); process.exitCode = 1; });
