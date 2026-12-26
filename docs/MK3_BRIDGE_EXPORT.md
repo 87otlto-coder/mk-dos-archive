@@ -5,7 +5,7 @@ One command writes everything that can be decoded from the original MS-DOS Morta
 to look through all of it.
 
 ```powershell
-npm run export:mk3 -- --game "F:\Dev\MKEXT\FIXTURES\mk3\mk3" --out "F:\Dev\ROMMAGE\OUTPUT\Bridge\mk3-archive-3"
+npm run export:mk3 -- --game "F:\Dev\MKEXT\FIXTURES\mk3\mk3" --out "F:\Dev\ROMMAGE\OUTPUT\Bridge\mk3-classified"
 ```
 
 Open `index.html` in the output with a double-click; it needs no server and no internet. `COVERAGE.md` gives the numbers by file and the guessed
@@ -142,7 +142,27 @@ counted as pictures. Records 151 to 166 look like a hidden space shooting game (
   stage record (0xd1c60). The bundles of the whole stage and the start view hold both places as `extra.fighter_places`.
 - **Order**: assets stand in the order of the game. The whole stage comes first in a stage. Letters and full figures are objects and not screens.
 
-Not there yet, compared with MK2: what follows after a move, how far a move carries the fighter, its sounds and events, and what it starts and ends with.
+## Facts about the moves
+
+`mk3-classified` has the same pictures, sounds and asset ids. It adds what MK1 and MK2 have, in the same form, so the bridge needs no rules for MK3. The
+readings are in `mk3-facts.json`, each with the address of its routine; `mk3-facts.cjs` turns them into data, and `mk3-chains.cjs` reads the combinations from the
+program. Everything was read from the code without running it, so **times, speeds, poses and follow-ups are estimated**. That a sound or a projectile
+belongs to a move is read from its routine or from its animation table (proven); when it is heard is estimated.
+
+- **Start, end and what follows** (`starts`, `ends`, `next`, `playback`): standing, ducking, air, floor or held. A move that keeps its last picture is `hold`.
+- **Landings.** `*.022-landing` and `*.026-landing` show pictures of the jump again, as the program does (0x7e628, 0x7e49c). They are not counted as new pictures.
+  The flips are written out for the 40 ticks in the air.
+- **Travel** (`travel`): pixels per tick of a screen 320 wide. One unit of the game is 0.8 pixels across and 0.78 down. The pictures do not include this movement.
+  `position.moves_object_by` is something else: what the animation table itself moves. A negative `gravity` means that the move gets faster.
+  Not given: Sindel's take-off, which ends at a height and not after a time.
+- **Events**: shouts by the kind of voice (0x70b72, 0x70dae), sounds of the fighter (0x71300), general sounds (0x70818), and the start of a projectile. Where the program takes
+  one of several sounds at random, the first stands there and `sound_codes` lists all. Sounds that need a hit are left out. The flips also call sounds 0xc0 and 0xc1;
+  these numbers are outside the list of the program, so they are left out.
+- **Combinations** (`follow_ups`, proven): the lists at 0x9855b and 0x985a7 say which button leads from one strike to the next, with the ticks to press it. These lists also gave
+  the waits of most combination parts. Nothing here plays a combination.
+- **Throws** (`other_side`): the number of the animation that the other fighter plays.
+- **Finishing moves** (`finishers`): the animations in the order of the routine (tables 0x8d13e and 0x8d17a), for both fighters. Smoke's first fatality (0x8d567) has no list yet.
+- Two titles were wrong and are corrected: Kung Lao's slot 80 is his teleport, and Kabal's slot 80 is his eye flash in the air.
 
 ## Not known
 

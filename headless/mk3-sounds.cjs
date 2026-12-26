@@ -40,10 +40,30 @@ function oggSeconds(data) {
 
 const voiceFinder = game => (fighter, index) => { const list = game.u32(VOICES + 4 * fighter), number = game.u32(list + 4 * index) >>> 16; return { own_sound: index, sound_number: number }; };
 
-function writeSounds({ game, gameFolder, bundles, origin, classify }) {
-  const sounds = [], versions = new Map(), of = new Map(), bytesUsed = {};
+/** The stored samples by number, and the takes of every sound that the program can play. */
+function readSounds(game) {
+  const versions = new Map(), of = new Map();
   for (const name of new Set([...LIB.fighters.map(f => f.file), 'STANCES', 'MISC'])) for (const [n, w] of samplesOf(game.file(name).chunks)) { if (!versions.has(n)) versions.set(n, { ...w, files: [] }); versions.get(n).files.push(`${name}.FTR`); }
   for (let i = 0; i < SOUND_COUNT; i++) { const at = SOUNDS + SOUND_SIZE * i, number = game.u16(at), takes = [0, 1, 2].map(k => [0, 1, 2].map(q => { const n = game.u16(at + 8 + 6 * q + 2 * k); return n === NONE ? null : n; })).filter(t => t.some(n => n !== null)); of.set(number, takes); }
+  return { versions, of };
+}
+/** The stored version of a take that is written: the best one. */
+const bestOf = (quality, versions) => quality.map((n, q) => ({ n, q, v: n === null ? null : versions.get(n) })).filter(x => x.v).sort((a, b) => b.v.rate - a.v.rate || b.v.wave.length - a.v.wave.length)[0];
+
+/** Gives { entry, name } for a sound number: the asset that holds its first take, also when another number has the same sample. */
+function soundFinder(game) {
+  const { versions, of } = readSounds(game), first = new Map(), found = new Map();
+  for (const [number, takes] of [...of].sort((a, b) => a[0] - b[0])) for (const [take, quality] of takes.entries()) {
+    const best = bestOf(quality, versions);
+    if (!best) continue;
+    if (!first.has(best.n)) first.set(best.n, { entry: `mk3:sound:${number}${takes.length > 1 ? `-${take + 1}` : ''}`, name: NAMES.sounds[number]?.name ?? `Sound ${number}` });
+    if (!found.has(number)) found.set(number, first.get(best.n));
+  }
+  return number => found.get(number) ?? null;
+}
+
+function writeSounds({ game, gameFolder, bundles, origin, classify }) {
+  const sounds = [], { versions, of } = readSounds(game), bytesUsed = {};
   const write = ({ folder, entry, name, note, source, file, data, seconds, kind, status, tags, category, order, basis }) => {
     const dir = path.join(bundles, folder);
     fs.mkdirSync(dir);
@@ -54,7 +74,7 @@ function writeSounds({ game, gameFolder, bundles, origin, classify }) {
   };
   const missing = [], done = new Map(), later = [];
   for (const [number, takes] of [...of].sort((a, b) => a[0] - b[0])) for (const [take, quality] of takes.entries()) {
-    const stored = quality.map((n, q) => ({ n, q, v: n === null ? null : versions.get(n) })).filter(x => x.v), best = [...stored].sort((a, b) => b.v.rate - a.v.rate || b.v.wave.length - a.v.wave.length)[0];
+    const stored = quality.map((n, q) => ({ n, q, v: n === null ? null : versions.get(n) })).filter(x => x.v), best = bestOf(quality, versions);
     if (!best) { if (!missing.includes(number)) missing.push(number); continue; }
     if (done.has(best.n)) { done.get(best.n).push(number); continue; }                                  // two numbers play the same sample
     done.set(best.n, [number]);
@@ -89,4 +109,4 @@ function writeSounds({ game, gameFolder, bundles, origin, classify }) {
   }
   return { sounds, missing, loose, stored: versions.size, tracks: tracks.length, bytesUsed };
 }
-module.exports = { splitWaves, samplesOf, oggSeconds, voiceFinder, writeSounds, slug };
+module.exports = { splitWaves, samplesOf, oggSeconds, voiceFinder, soundFinder, writeSounds, slug };

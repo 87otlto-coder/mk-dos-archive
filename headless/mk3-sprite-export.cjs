@@ -1,11 +1,16 @@
 'use strict';
 /** The fighters of MK3 with every move, and the pictures of MISC.FTR and STANCES.FTR that all fighters share. */
-const { slotsOf, partsOf, playParts, drawSteps } = require('./mk3-animations.cjs');
+const { slotsOf, partsOf, playParts, playFor, drawSteps } = require('./mk3-animations.cjs');
 const { hex, wearerOfChange } = require('./mk3-game.cjs');
 const { moveFacts, groundOf } = require('./mk3-moves.cjs');
+const { ruleOf, factsOf } = require('./mk3-facts.cjs');
+const { chainsOf } = require('./mk3-chains.cjs');
+const { groundOf: contactOf } = require('./mk1-facts.cjs');
 const LIB = require('./mk3-library.json');
 
 const STANCE_WAITS = 0x4aeda, WALK = 0x4af88, WALK_BACK = 0x4afd0, GUESS = 4, PLAYABLE = 15;
+/** Pictures of a jump that the program shows again on the ground (0x7e628 and 0x7e49c). They are no pictures of their own. */
+const LANDINGS = { 22: { title: 'Landing after a jump', pictures: [1, 0], wait: 3 }, 26: { title: 'Landing after a flip', pictures: [0], wait: 3 } };
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), uniq = l => [...new Set(l)];
 /** Looks up `38` in a list with keys like "38" and "38-54". */
 const pick = (list, slot) => list?.[slot] ?? Object.entries(list ?? {}).find(([k]) => { const [a, b] = k.split('-').map(Number); return b && slot >= a && slot <= b; })?.[1];
@@ -19,7 +24,7 @@ function checkSecondColours(name, first, second) {
     throw new Error(`${name}, player 2: ${percent(share(second, k))} of the pixels are ${word}, but only ${percent(share(first, k))} in the first colours`);
 }
 
-function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
+function spriteExport({ game, writeBundle, classify, shown, voiceOf, soundOf = () => null }) {
   const waitsOf = (w, f, slot) => (w === 'throw' ? LIB.throws.waits[f] ?? [] : w === 'thrown' ? LIB.throws.waits[slot - 38]?.slice(1, 2) ?? [] : w === 'stance' ? [game.u16(STANCE_WAITS + 2 * f)] : w === 'walk' ? [game.u16(WALK + 4 * f)] : w === 'back' ? [game.u16(WALK_BACK + 4 * f)] : w ?? []);
   const seenBy = new Map();                                                                            // picture key -> files, to find copies in STANCES.FTR
   const seenColours = new Map();                                                                       // fighter and set -> pixels, black pixels and pixels without a colour
@@ -33,7 +38,7 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
   const usedBy = steps => uniq(steps.flatMap(s => [s.main, s.second]).filter(n => n !== null));
 
   /** Writes some steps. `screenOf(frame)` gives the colours for a picture, `colours` says how sure they are. */
-  const write = ({ file, steps, calls = [], loop, screenOf, neither, colours = 'proven', colourBasis, order = 'proven', waitsRead, object, entry, folder, title, note = '', category, slots, fighter, home, body, input, projectile, nameBasis, variantOf, separate, flash, family, rest }) => {
+  const write = ({ file, steps, calls = [], loop, screenOf, neither, colours = 'proven', colourBasis, order = 'proven', waitsRead, object, entry, folder, title, note = '', category, slots, fighter, home, body, input, projectile, nameBasis, variantOf, separate, flash, family, rest, facts }) => {
     const names = new Set(), cache = new Map();
     let unknown = 0;
     const pictureOf = n => {
@@ -49,15 +54,16 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
       status: { pixels: 'proven', order: separate ? 'unknown' : order, colours: sure, ...(many || flash ? { timing: 'estimated' } : {}), placement: 'proven', name: 'estimated' }, source: { part: 'sprites', file: `${file.name}.FTR`, animations: slots, pictures: usedBy(steps) },
       note: `Decoded from ${file.name}.FTR. ${separate ? 'These are separate pictures and not an animation: the program picks one of them.' : `The frame order is ${order === 'proven' ? 'read from the animation table of the file' : 'the order in the file, because no animation shows these pictures'}.`} Colours ${sure}: ${colourBasis ?? 'the program loads these colour tables for this fighter and this kind of picture'}.${unknown ? ` ${unknown} pixels use a colour that none of these tables fills; they are black here.` : ''}${many ? ` Timing: ${basis}.` : ''}${note ? ` ${note}` : ''} The name is our reading${nameBasis ? `: ${nameBasis}` : ''}.`,
       extra: { ...(unknown ? { unfilled_pixels: unknown } : {}), ...(variantOf ? { colour_variant: { of: variantOf, colours: 'player 2', status: 'proven', basis: 'second entry of the colour lists at 0xd176c; the program loads it for one of the players when both choose the same fighter' } } : {}), ...(flash ? { timing: { status: 'estimated', basis: 'waits read from the program; not compared with a running game' }, colour_change: { what: 'the colours of the word', tables: flash.tables, ticks_per_step: flash.ticks, times: flash.times, routine: flash.routine, status: 'proven' } } : many ? { timing: { status: 'estimated', basis } } : {}), ...(home ?? {}),
-        ...(fighter !== undefined ? { move: { fighter: LIB.fighters[fighter].name, animations: slots, ...(body ? moveFacts({ slot: slots[0], title, own: family, loops: !!loop && many, rest }) : {}), ...(input ? { input, input_status: 'proven', input_basis: 'button table of the program; the names of the buttons are the ones of the game' } : {}), ...(projectile ? { projectile_start: { offset: [Math.round(projectile[0] * 0.8), Math.round(projectile[1] * 0.78)], status: 'proven', basis: 'distance between the fighter and the projectile object in the program, both seen from their own anchor' } } : {}) } } : {}),
-        ...(body ? { facing: { drawn: 'right', status: 'estimated', basis: 'seen in the pictures', mirror: true }, position: { placement_offset: [0, body.ground], status: { origin: 'proven', placement_offset: 'proven' }, basis: 'the anchor is the object position of the game; placement_offset goes from there to the ground line and was read from the table at 0x4b443. One value serves every move.' } } : {}),
+        ...(fighter !== undefined ? { move: { fighter: LIB.fighters[fighter].name, animations: slots, ...(body ? moveFacts({ slot: slots[0], title, own: family, loops: !!loop && many, rest, facts }) : facts ? { ...(facts.move.travel ? { travel: facts.move.travel } : {}), ...(facts.move.code ? { code: facts.move.code } : {}) } : {}), ...(input ? { input, input_status: 'proven', input_basis: 'button table of the program; the names of the buttons are the ones of the game' } : {}), ...(projectile ? { projectile_start: { offset: [Math.round(projectile[0] * 0.8), Math.round(projectile[1] * 0.78)], status: 'proven', basis: 'distance between the fighter and the projectile object in the program, both seen from their own anchor' } } : {}) } } : {}),
+        ...(body ? { facing: { drawn: 'right', status: 'estimated', basis: 'seen in the pictures', mirror: true }, position: { placement_offset: [0, body.ground], ground_contact: contactOf({ width: c.width, height: c.height, anchor: c.anchor, frames: c.images }), ...(facts ? { moves_object_by: facts.end } : {}), status: { origin: 'proven', placement_offset: 'proven', ground_contact: 'proven', ...(facts ? { moves_object_by: 'proven' } : {}) }, basis: 'the anchor is the object position of the game; placement_offset goes from there to the ground line and was read from the table at 0x4b443. One value serves every move.' } } : {}),
+        ...(facts?.events.length ? { events: facts.events } : {}),
         steps: steps.map(s => ({ x: s.x, y: s.y, flipped: s.flipped, ...(s.upsideDown ? { upside_down: true } : {}), ticks: s.ticks, ...(s.sx || s.sy ? { second_object: { x: s.sx, y: s.sy } } : {}) })),
         sounds: calls.filter(x => x.sound !== undefined).map(x => ({ step: Math.min(x.step, steps.length - 1), ...(fighter !== undefined ? voiceOf(fighter, x.sound) : { own_sound: x.sound }) })), routines: calls.filter(x => x.routine !== undefined).map(x => ({ step: Math.min(x.step, steps.length - 1), number: x.routine })) } });
     classify(entry, category, `animation tables of ${file.name}.FTR`);
   };
 
   /** One animation of a table as one or more sequences: `plan.groups` says which pieces belong together. */
-  const pieces = (file, starts, slot, fighter, plan) => {
+  const pieces = (file, starts, slot, fighter, plan, { ruleFor = () => ({}), waitOf = () => undefined } = {}) => {
     const from = starts[slot], next = [...starts].filter(x => x !== null && x > from).sort((a, b) => a - b)[0] ?? file.table.length, { parts, list } = partsOf(file.table, from, next, fighter);
     if (list || !parts.length) return [];
     const all = parts.map((_, i) => i), groups = plan.separate ? all.map(i => [i]) : (plan.groups ?? [all]).map(g => g.filter(i => i < parts.length)).filter(g => g.length);
@@ -65,8 +71,11 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
     const rest = all.filter(i => !groups.flat().includes(i)), out = groups.map((g, n) => ({ g, n, rest: false }));
     if (rest.length && !plan.else) rest.forEach(i => out.push({ g: [i], n: out.length, rest: true }));
     return out.map(({ g, n, rest: left }) => {
-      const waits = plan.read !== undefined && n >= plan.read ? [] : waitsOf(plan.waits, fighter, slot), own = plan.groups || plan.separate ? g.map(i => waits[Math.min(i, waits.length - 1)]).filter(w => w !== undefined) : waits;
-      return { n, left, count: out.length, ...playParts(file.table, g.map(i => parts[i]), { waits: own, fallback: GUESS }), waitsRead: waits.length > 0 };
+      const rule = ruleFor(n ? `-${n + 1}` : ''), known = waitsOf(plan.waits, fighter, slot), late = plan.read !== undefined && n >= plan.read;
+      // the combination lists give the waits of the parts for which the move itself has none
+      const own = g.map((i, k) => { const w = known[plan.groups || plan.separate ? i : k], chained = waitOf(slot, i + 1); return (late ? undefined : w) ?? chained ?? (late ? undefined : known.at(-1)); });
+      const waits = own.every(w => w !== undefined) ? own : [], play = playParts(file.table, g.map(i => parts[i]), { waits, holds: rule.holds, fallback: GUESS });
+      return { n, left, count: out.length, parts: g.map(i => i + 1), rule, ...(rule.until ? playFor(play, rule.until) : play), waitsRead: waits.length > 0 };
     });
   };
   /** Pictures that are alternatives: each stands for itself. */
@@ -75,7 +84,13 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
   const writeFighter = (own, alternate = false) => {
     const file = game.file(own.file), f = own.n, starts = slotsOf(file.table), base = `mk3:${own.id}`, entry = alternate ? `${base}-p2` : base, id = alternate ? `${own.id}-p2` : own.id, name = alternate ? `${own.name}, player 2` : own.name;
     const variantOf = alternate ? base : own.colour_variant_of, category = own.boss ? 'boss' : 'player', taken = new Map();
-    const body = { ground: groundOf(game, f) };
+    const body = { ground: groundOf(game, f) }, speaker = own.colour_variant_of ? LIB.fighters.find(x => `mk3:${x.id}` === own.colour_variant_of) : own;   // whose moves and voice these are
+    const chains = chainsOf(game, own.boss ? Infinity : speaker.n), partFolders = new Map(), folderFor = (slot, tail = '') => `${id}.${String(slot).padStart(3, '0')}${tail}`;
+    const slotFolder = key => { const [, slot, tail] = /^(\d+)(.*)$/.exec(key); return starts[slot] === null || starts[slot] === undefined ? null : folderFor(slot, tail); };
+    /** Pictures without clothes are only written once, so a step of a finishing move may stand with the first colours. */
+    const stepFolder = slot => { const plan = { ...pick(LIB.common, slot), ...pick(LIB.own[own.id], slot) }, shown = !alternate || pieces(file, starts, slot, f, plan).some(p => usedBy(p.steps).some(n => CLOTHES.includes(file.frames[n].type))); return shown ? slotFolder(slot) : `${own.id}.${String(slot).padStart(3, '0')}`; };
+    const factsFor = ({ rule, slot, p, thing, folder }) => { const x = factsOf({ rule, fighter: speaker.n, slot, parts: p.parts ?? [], spans: p.spans ?? [0], steps: p.steps, calls: p.calls, loops: !!p.loop, chains, folderOf: (s, part) => partFolders.get(`${s}.${part}`) ?? null, slotFolder, stepFolder, id: speaker.id, folder, game, own: i => voiceOf(speaker.n, i), soundOf, thing }); return { ...x, end: p.end ? [p.end.x, p.end.y] : [0, 0] }; };
+    starts.forEach((at, slot) => { if (at !== null && !own.boss) for (const p of pieces(file, starts, slot, f, pick(LIB.common, slot) ?? {})) for (const part of p.parts) partFolders.set(`${slot}.${part}`, folderFor(slot, p.n ? `-${p.n + 1}` : '')); });
     starts.forEach((at, slot) => {
       if (at === null || slot > (own.last ?? Infinity)) return;
       if (slot && at === starts[0]) return;                                                            // a filler: the same animation as the stance
@@ -87,7 +102,8 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
       if (taken.has(at) && !plan.again) return;
       taken.set(at, slot);
       const title = plan.title ?? `Animation ${slot}`, morph = plan.morph ? slot - 80 : slot === 72 ? f : undefined, gore = plan.gore && parseInt(plan.gore, 16);
-      for (const p of pieces(file, starts, slot, f, plan)) {
+      const ruleFor = tail => ruleOf({ id: speaker.id, slot, tail, title: plan.title, object: !!(plan.objects?.[tail ? -tail - 1 : 0] ?? plan.object), boss: own.boss });
+      for (const p of pieces(file, starts, slot, f, plan, { ruleFor, waitOf: chains.waitOf })) {
         const objectName = plan.objects?.[p.n] ?? plan.object, frames = usedBy(p.steps), screenOf = fr => {
           if (morph === undefined) return game.fighterScreen(f, { group: fr.group, type: fr.type, slot, alternate, gore, extra: plan.table });
           const wearer = wearerOfChange(changing.indexOf(file.frames.indexOf(fr)), morph);
@@ -99,7 +115,12 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf }) {
           object: objectName ? `${name} ${objectName.replace(/-/g, ' ')}` : name, entry: objectName ? `${entry}-${objectName}` : entry };
         const number = `${id}.${String(slot).padStart(3, '0')}`, full = `${title}${plan.morph ? ` ${LIB.fighters[morph].name}` : ''}${/^Being thrown$/.test(title) ? ` ${slot - 37}` : ''}`;
         if (plan.alternatives) { p.steps.forEach((_, i) => write({ ...shared, steps: single(p.steps, i), folder: `${number}-${p.n + 1}-${i + 1}`, title: `${full}, picture ${i + 1}` })); continue; }
-        write({ ...shared, steps: p.steps, calls: p.calls, loop: p.loop, folder: p.n ? `${number}-${p.n + 1}` : number, title: p.n ? `${full}, part ${p.n + 1}` : full });
+        const folder = p.n ? `${number}-${p.n + 1}` : number, landing = LANDINGS[slot];
+        write({ ...shared, steps: p.steps, calls: p.calls, loop: p.loop, folder, title: p.n ? `${full}, part ${p.n + 1}` : full, facts: factsFor({ rule: p.rule, slot, p, thing: !!objectName, folder }) });
+        if (landing && !p.n && !own.boss) {                                                               // the program shows these pictures again when the fighter comes down
+          const steps = landing.pictures.map(i => ({ ...p.steps[i], ticks: landing.wait })), rule = ruleOf({ id: speaker.id, slot, tail: '-landing' });
+          write({ ...shared, steps, rest: -1, waitsRead: true, folder: `${number}-landing`, title: landing.title, nameBasis: `the program plays it when the fighter comes down (${rule.code})`, facts: factsFor({ rule, slot, p: { steps }, folder: `${number}-landing` }) });
+        }
       }
     });
     if (alternate) checkSecondColours(own.name, seenColours.get(`${f}`), seenColours.get(`${f}/2`));

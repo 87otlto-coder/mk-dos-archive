@@ -71,4 +71,4 @@ function orderOf(entry, soundCode = null, facts = FACTS, named = true) {
   if (!entry.startsWith('mk1:sound:') || !Object.values(facts.groups).some(g => g.restOfSounds)) return null;
   return all.length * 10000 + (named ? 0 : 1000) + (soundCode ?? 999);
 }
-module.exports = { orderOf, clockOf, moveFacts, groundOf, groundRule, drawnFacing, groupOf, FACTS };
+module.exports = { orderOf, clockOf, playOf, moveFacts, groundOf, groundRule, drawnFacing, groupOf, FACTS };
