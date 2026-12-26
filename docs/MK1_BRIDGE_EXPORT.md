@@ -11,6 +11,8 @@ npm run export:mk1 -- --game "F:\Dev\MKEXT\FIXTURES\mk1\mk1" --out "F:\Dev\ROMMA
 `--fighter KANO` writes only that fighter's own sequences. The game folder is only read. The output holds game art: the
 command refuses a folder inside a Git checkout, and replaces an older export of its own only with `--replace`.
 `--grouped` writes only the assets that have a group. That is everything in MK1 now.
+The songs from the old sound drivers are played with the General MIDI sound set of Windows (`gm.dls`); `--sound-set` takes another DLS file
+and `--no-music` leaves them out.
 `COVERAGE.md` in the output says what the export covers and what is missing.
 
 | File | What it does |
@@ -22,6 +24,9 @@ command refuses a folder inside a Git checkout, and replaces an older export of 
 | `headless/mk1-bridge-library.json` | our choices (colour rules, object groups, English names) and the waits read from the program |
 | `headless/mk1-classification.json` | what belongs together, what a move is for and what follows it, facings, floor line and timed events |
 | `headless/mk1-facts.cjs` | puts those readings and the measured facts beside each sequence |
+| `headless/mk1-samples.cjs` | reads the sound bank `SAMPLES.DAT` |
+| `headless/mk1-driver-songs.cjs` | plays the songs inside `ADLIB.DRV` and `ROLAND.DRV` step by step and writes them as MIDI |
+| `headless/mk1-extra-audio.cjs`, `mk1-leftovers.json` | writes those sounds and songs; the recorded facts: places, copies, and where the music plays |
 | `headless/mk1-bridge-export.cjs` | writes the bundles and the coverage report |
 
 ## Groups, moves and places
@@ -55,10 +60,12 @@ estimated purpose.
 
 ## What is proven
 
-Run on the original files on 2026-12-22 and 2026-12-23. Contact sheets of the picture sets and of samples of the finished bundles were looked at.
+Run on the original files on 2026-12-22, 2026-12-23 and 2026-12-26. Contact sheets of the picture sets and of samples of the finished bundles were looked at.
 
-- **Pictures.** Every named picture decodes: 1,949 in the sprite files, 595 stage blocks, 157 title, biography and ending
-  frames. Together 2,699 distinct pictures and all but 680 of the 5,930,846 bytes in the listed picture files.
+- **Pictures.** Every named picture decodes: 1,950 in the sprite files, 595 stage blocks, 157 title, biography and ending
+  frames. Together 2,700 distinct pictures and all 5,930,846 bytes of the listed picture files.
+- **`ICON`**, a dragon emblem of 23x23, was missed before because its header has a short form without an object point (`0x1a170`). The program draws it with
+  the colours `ICON_P` at the left of a menu line (`0x17fab`). That it marks the chosen line is estimated.
 - **Animation streams.** After an end mark a stream often goes on with its next part (the way back from a kick). The tables of
   all ten fighters are read with those parts. Effects have their own streams outside the tables. `NULL_IMAGE` in a piece list is
   an empty piece.
@@ -92,6 +99,15 @@ Run on the original files on 2026-12-22 and 2026-12-23. Contact sheets of the pi
   Example: Liu Kang's fireball is part 1, part 2 while the fireball appears, a hold of 32 ticks, then one last picture.
 - **Picture files.** `MKTITLE1.GRA` and 26 others hold colour groups and LZW pictures. Their pixel values count from 0;
   sprites and stage blocks count from 1.
+- **Music.** The program treats the numbers 001 to 01F as music (`0x27adc`: they stop everything else first). There is no 015. Where each one plays was read
+  from the program and is in its note, with its own label: for example 006 on the continue screen and 012 with the Battle Plan. The fight music comes
+  from a table by stage (`0xc804`).
+- **`SAMPLES.DAT`** is the sound bank of an older sound system. MK1.EXE never names it. It holds 53 sounds: a rate byte, a kind byte and the data, plain or as
+  Creative ADPCM. Packed data comes in blocks of 4,096 bytes that each start with a level byte. Read as sound, that byte makes the loudness jump; that was a
+  fault in our first reading. `SBLASTER.DRV` sends a sound to the card in one piece, so a real card may have played those bytes too.
+  45 of the sounds are proven copies of WAV files of the game and 6 more are estimated copies; `COVERAGE.md` lists them with their match. Two match nothing and are assets.
+- **Songs in the old drivers.** `ADLIB.DRV` and `ROLAND.DRV` hold the same ten songs as notes. Every melody note of one is in the other at the same step, twelve half
+  tones apart; the drums are written differently. MK1.EXE names neither file, so this version cannot play them. The end command of one track stops the whole song.
 - **Placement and timer.** A header's x and y give the object position inside the picture. The game timer runs at 60 Hz.
 
 ## What is estimated
@@ -104,13 +120,15 @@ Run on the original files on 2026-12-22 and 2026-12-23. Contact sheets of the pi
 - **Moves that a player can cut short or hold.** The joined moves show a miss: no hit, no extra press. A block is shown for 20 ticks.
 - **Camera rides.** The speed of the camera is our choice, and its up and down movement in jumps is left out. The game starts each
   pair of eyes at a random point; the points here are ours.
-- **Music.** Files 001 to 01F are listed as music because of their number and length.
+- **Driver songs.** What can be heard is our own rendering of the Roland version, never the original sound. The instrument names (Echo Pan, Syn Brass2 and
+  so on) come from the driver, but which General MIDI instrument stands in for them is our choice. The drivers set no timer, so their caller had to: 50.2 calls a second is estimated by laying
+  song 0 over 012.WAV; song 1 over 006.WAV gives 52.5. Each folder has the MIDI file and both untouched drivers.
+- **The 2.6 bit sound** in `SAMPLES.DAT` (number 6): the exact step sizes are our reading.
 - **English names.** Our reading of the original names, which are kept in each bundle.
 
 ## What is unknown
 
-- `SAMPLES.DAT`: 311,976 bytes, not plain 8-bit sound for the most part, and not named in the game program.
-- 680 bytes at offset 36,476 in `MISC.GRA`.
+- What sounds 41 and 45 of `SAMPLES.DAT` were for, and which edition used the bank and the old drivers.
 - 25 stage blocks that no layer uses: decoded, but their colours are unknown.
 - What 169 of the sound files are used for.
 - The waits of some later parts, such as the falls after a throw.

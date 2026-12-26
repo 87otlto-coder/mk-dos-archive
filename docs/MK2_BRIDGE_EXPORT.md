@@ -20,7 +20,7 @@ colours chosen by eye. The addresses belong to one MK2.EXE (SHA-256 `fa93afdc...
 | `headless/mk2-stages.cjs`, `mk2-stage-export.cjs` | builds a stage as the game draws it, and writes it as a scene |
 | `headless/mk2-screens.cjs` | title, select screen, versus, battle plan, biographies, story, endings, company signs |
 | `headless/mk2-sounds.cjs`, `mk2-music.cjs`, `dls-synth.cjs` | sound files, the song format, and a small synthesizer |
-| `headless/mk2-leftover.cjs` | picture data that no list of the program names |
+| `headless/mk2-leftover.cjs`, `mk2-mk1-pictures.json` | picture data that MK2.EXE does not use, and the recorded facts about the pictures of MK1 in it |
 | `headless/mk2-library.json`, `mk2-sound-names.json` | our choices: English names, families, colours; the waits read from the program; and what each sound is, with how sure that is |
 
 It shares the picture, move, stage and bundle code with the MK1 export (`mk1-*.cjs`, `bundle-writer.cjs`). MK1's output is unchanged.
@@ -50,10 +50,14 @@ The facts have the same form as in the MK1 export (`docs/MK1_BRIDGE_EXPORT.md`),
 
 ## What is proven
 
-Run on the original files on 2026-12-24. Contact sheets of every fighter with every move, of every effect family, stage and screen were looked at.
+Run on the original files on 2026-12-24 and 2026-12-26. Contact sheets of every fighter with every move, of every effect family, stage and screen were looked at.
 
 - **Pictures.** The program lists 4,211 sprites, and all are in at least one asset. With tiles, floors, company signs and unlisted
-  data that makes all but 2,552 of the 15,020,760 bytes in the picture files.
+  data that makes all 15,020,760 bytes in the picture files.
+- **Left over from MK1.** `FONTS.GRA` and `CAVE.GRA` are byte for byte `FONTS.GRA` and `FU7HDRS.GRA` of MK1. MK2.EXE does not point at the first 103,840 bytes of one and the first 120 of
+  the other: 45 pictures (Liu Kang's fireball, Scorpion's fire, a burning skeleton, falls of the fighters) and 6 one-row pictures of moving statue eyes. Names, sizes and colours were read from
+  MK1.EXE and recorded, so this export does not need MK1. They are also in the MK1 library and are not counted as pictures of MK2.
+- **`MONKS.GRA`** (2,432 bytes) holds 14 empty pictures in the sizes of the hooded monks of The Portal, without one visible pixel. The program never names the file.
 - **Animation streams.** The words 0 to 9 are commands (end, jump, flip, move, picture without a wait, call, sound, test for a
   fighter, upside down); anything else is a picture or a list of pieces. After an end mark a stream goes on with its next part.
   Behind a loop lies the ending of a move or the burst of a projectile (the helper at `0x116f6` goes there).
@@ -78,17 +82,15 @@ Run on the original files on 2026-12-24. Contact sheets of every fighter with ev
 - **Music that can be heard is our own rendering**, not a recording: the General MIDI version of the notes, played by our synthesizer without reverb
   and chorus. The untouched files of all five versions and a standard MIDI file are in each music folder.
 - **Names.** MK2.EXE holds no developer names. All names are our reading of pictures, code and file names. Sounds were not listened to.
-  A sound is named after the moment the program plays it. 169 are proven that way and 54 estimated; the other 89 have a number and "unknown".
+  A sound is named after the moment the program plays it. 207 are proven that way and 102 estimated; the other 3 (`OHMAW`, `SKB1L`, `SKB2L`) have no name.
+  `STAB1` and `LILSTAB1` are the same recording under two numbers: the program plays the first when Scorpion's spear hits (`0x16583`) and the second for Baraka's blades (`0x28eae`).
 - **The sides of a whole stage.** The picture is as wide as the camera can go. Far layers scroll more slowly and end inside that width, so
   they are carried on with mirrored copies of themselves. The game never shows that part; such pictures are labelled `arrangement: authored`,
   and every layer as it is in the game is a picture of its own. The Dead Pool and the Tower need nothing.
 - **The company animation** is shown in file order with a guessed wait.
-- **Sizes of the unlisted pictures** at the start of `FONTS.GRA` were worked out from their rows.
 
 ## What is unknown
 
-- `MONKS.GRA` (2,432 bytes): not named by the program, not a picture file we know. 120 bytes at the start of `CAVE.GRA`.
-- The colours of the 43 unlisted pictures; they are shown as greys.
 - Sounds that are played only when a blow lands, and the sounds of slides, are not in the events of the moves.
-- What 38 sound files that the program does not list were for.
+- What the 38 sound files that the program does not list were for. Most have a name now, but only from the file name.
 - When exactly the program writes which words on its screens; they are left out.

@@ -48,7 +48,9 @@ An `MFIL` chunk has a 32-byte header with a checksum over its bytes. All checksu
 
 **DATA.MK3** holds 340 PBM and 76 ILBM pictures, 216 pictures made of runs, and one film. Two of these sets have 216 parts and are easy to mix up:
 
-- **The logo film** (document P79) is the single record 23: 216 pictures of 320 x 200 with the dragon logo, 209 of them different.
+- **The logo film** (document P79) is the single record 23: 216 pictures of 320 x 200 with the dragon logo, 209 of them different. The word
+  MIDWAY flies past in front of the dragon and comes back below it. The program sets no speed: the player at `0x2de34` shows one picture after another
+  without a timer and without waiting for the screen, so it ran as fast as the computer. 15 pictures a second is our choice.
 - **The chained pictures** (document P77) are 216 separate records in a runs format: "VS" written in fire, the ending of Shao Kahn, stage layers.
 
 ## Colours (proven unless said otherwise)
@@ -171,7 +173,7 @@ belongs to a move is read from its routine or from its animation table (proven);
 ## Not known
 
 - What the first copy of the animation tables (`Anitab0`) is for. It differs from the two that the export uses, which are equal.
-- The speed of the logo film.
+- How fast the logo film ran on a computer of the time. The program has no speed for it (see above).
 - The waits listed as guesses in `COVERAGE.md`.
 - Whether colours, speed and layout look the same in the running game.
 - The texts of stories and endings are left out.

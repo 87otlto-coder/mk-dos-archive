@@ -17,7 +17,7 @@ const { readStage } = require('./mk2-stages.cjs');
 const { STAGES, writeStage, actorBook } = require('./mk2-stage-export.cjs');
 const { spriteExport } = require('./mk2-sprite-export.cjs');
 const { writeScreens } = require('./mk2-screens.cjs');
-const { writeLeftovers } = require('./mk2-leftover.cjs');
+const { writeLeftovers, isBlank, FACTS: { blank: BLANK } } = require('./mk2-leftover.cjs');
 const { soundFinder, writeSounds } = require('./mk2-sounds.cjs');
 const { loadSoundSet } = require('./dls-synth.cjs');
 const LIB = require('./mk2-library.json');
@@ -86,17 +86,19 @@ function main() {
   const ranges = new Map(), add = (file, at, used) => { if (!ranges.has(file)) ranges.set(file, new Map()); ranges.get(file).set(at, used); };
   for (const o of shown) { const s = game.sprites.get(o); add(s.file, s.at, s.used); }
   for (const t of game.tiles.values()) add(t.file, t.at, t.used);
-  for (const [file, at, used] of leftovers) add(file, at, used);
+  for (const [file, at, used] of [...leftovers.own, ...leftovers.mk1]) add(file, at, used);
   Object.keys(STAGES).map(Number).forEach(index => { for (const o of readStage(game, index).order) if (o.kind === 'floor') { const f = game.files[o.file]; add(f.name, o.at, FLOOR_WIDTH * Math.min(FLOOR_ROWS, Math.floor((f.bytes.length - o.at) / FLOOR_WIDTH))); } });
   const listed = new Set(game.files.map(f => f.name)), notRead = game.listing.filter(f => /\.gra$/i.test(f.path) && !listed.has(path.basename(f.path).toUpperCase()));
   for (const f of game.files.filter(x => /\.GRA$/.test(x.name))) files[f.name] ??= { distinct_pictures: ranges.get(f.name)?.size ?? 0, ...coverageOf(ranges.get(f.name) ?? new Map(), f.bytes) };
-  for (const f of notRead) files[path.basename(f.path).toUpperCase()] = { distinct_pictures: 0, bytes_used: 0, file_bytes: f.size, gaps: [{ at: 0, bytes: f.size }], not_listed: true };
+  for (const f of notRead) if (path.basename(f.path).toUpperCase() === BLANK.file && isBlank(game.read(f.path), BLANK.sizes)) files[BLANK.file] = { distinct_pictures: 0, bytes_used: f.size, file_bytes: f.size, gaps: [], blank_pictures: BLANK.sizes.length };
+  else files[path.basename(f.path).toUpperCase()] = { distinct_pictures: 0, bytes_used: 0, file_bytes: f.size, gaps: [{ at: 0, bytes: f.size }], not_listed: true };
+  for (const [file] of leftovers.mk1) files[file].distinct_pictures--;                    // they are pictures of MK1
   const total = k => Object.values(files).reduce((n, f) => n + f[k], 0), counted = sequences.filter(s => !variants.has(s.folder)), variantAssets = Object.keys(classes).filter(k => /-p2(-|$)/.test(k)).length, label = (k, v) => counted.filter(s => s.status[k] === v).length, kinds = k => counted.filter(s => s.kind === k).length;
   const summary = { tool: TOOL, complete: true, tool_commit: commit, game: GAME, edition: EDITION, rom_sha256: game.sha, distinct_pictures: total('distinct_pictures'), bytes_used: total('bytes_used'), file_bytes: total('file_bytes'),
     sprites_listed: game.sprites.size, sprites_shown: shown.size, bundles: counted.length + sounds.length, assets: Object.keys(classes).length - variantAssets, player_2_colours: { fighters: LIB.fighters.filter((_, f) => sprites.hasSecond(f)).length, bundles: variants.size, assets: variantAssets }, sprite_sequences: kinds('sprites'), stage_pictures: kinds('stages'), screens: kinds('pictures'),
     colours: { proven: label('colours', 'proven'), estimated: label('colours', 'estimated'), unknown: label('colours', 'unknown') }, colours_chosen_by_eye: byEye.size, frame_order_estimated: label('order', 'estimated'), waits_read: counted.filter(s => s.wait_read).length, waits_guessed: Object.values(guessed).reduce((n, l) => n + l.length, 0),
-    sound_files: sounds.filter(s => !s.music).length, sounds_not_in_the_program: sounds.filter(s => !s.listed).length, songs, songs_rendered: sounds.filter(s => s.music).length, music_played_with: set?.name ?? null,
-    files, waits_guessed_by: guessed, by_eye: Object.fromEntries(byEye), sequences, sounds, skipped };
+    sound_files: sounds.filter(s => !s.music).length, sounds_named_from_the_program: sounds.filter(s => !s.music && s.status === 'proven').length, sounds_without_a_name: sounds.filter(s => !s.music && !s.named).length, sounds_not_in_the_program: sounds.filter(s => !s.listed).length, songs, songs_rendered: sounds.filter(s => s.music).length, music_played_with: set?.name ?? null,
+    mk1_leftovers: leftovers.mk1.length, files, waits_guessed_by: guessed, by_eye: Object.fromEntries(byEye), sequences, sounds, skipped };
   fs.writeFileSync(path.join(target, 'export_summary.json'), JSON.stringify(summary, null, 2));
   fs.writeFileSync(path.join(target, 'COVERAGE.md'), coverageText(summary));
   console.log(JSON.stringify({ out: target, ...summary, files: undefined, waits_guessed_by: undefined, by_eye: undefined, sequences: undefined, sounds: undefined, skipped: skipped.length }, null, 2));
@@ -128,11 +130,11 @@ Colours: ${s.colours.proven} pictures or sequences proven, ${s.colours.estimated
 ## Still missing or not certain
 
 - Picture data not decoded: ${gaps.length ? gaps.join('; ') : 'none'}.
-- ${files.filter(([, c]) => c.not_listed).map(([f, c]) => `${f} (${c.file_bytes} bytes) is not named by the program, and its format is unknown.`).join(' ') || 'Every picture file is named by the program.'}
+${files.filter(([, c]) => c.not_listed).map(([f, c]) => `- ${f} (${c.file_bytes} bytes) is not named by the program, and its format is unknown.\n`).join('')}${s.files[BLANK.file]?.blank_pictures ? `- ${BLANK.file} is decoded: ${BLANK.sizes.length} empty pictures without a single visible pixel. ${BLANK.note} There is nothing in it to put into an asset.\n` : ''}- ${s.mk1_leftovers} pictures in FONTS.GRA and CAVE.GRA are left over from Mortal Kombat 1 and never shown. They are in the asset of unlisted pictures under their MK1 names and are not counted above.
 - Speed: ${s.waits_read} sequences use waits read from the game program and ${s.waits_guessed} use a guess for all or some of their parts. None was compared with a running game.
 - Colours chosen by looking at the result: ${s.colours_chosen_by_eye} sequences or pictures. Each says so in its own notes.
 - Music: ${s.music_played_with ? `the notes were played by our own small synthesizer with ${s.music_played_with}. It is not a recording of the game and nobody has listened to it to check.` : 'not made audible in this export.'}
-- Sounds were decoded but not listened to. Their names are our reading of the file names.
+- Sounds were decoded but not listened to. ${s.sounds_without_a_name} keep a neutral name, because nothing shows what they are. ${s.sounds_named_from_the_program} names are proven by the moment at which MK2.EXE plays the file; the others are our reading of the file names.
 - The words that the program writes on its screens are left out. The letters are there as pictures.
 - MK2.EXE holds no developer names, so all English names are our reading of the pictures and of the code.
 

@@ -60,7 +60,7 @@ function writeScreens({ game, writeBundle, classify, used }) {
     write('versus-examples', 'Versus screen, examples', `${f.name} against ${NAMES[j]}`, [188], { images, width: 320, height: 200, ticks: 3, loop: true, loopStart: 26, read: true, placement: 'proven', note: 'Put together by us from the pictures and places in the program. The pair and battle number 1 are only an example.', extra: { example: true } });
   });
   const film = record(FILM), first = seen.size;
-  write('logo-film', 'Logo film', 'Midway over the dragon', [FILM], { images: film.frames.map(p => paint({ width: film.width, height: film.height, indices: p, palette: film.palette }).rgba), width: film.width, height: film.height, ticks: 4, order: 'proven', note: `${film.frames.length} pictures stored as changes from one to the next. The speed is a guess.` });
+  write('logo-film', 'Logo film', 'Midway over the dragon', [FILM], { images: film.frames.map(p => paint({ width: film.width, height: film.height, indices: p, palette: film.palette }).rgba), width: film.width, height: film.height, ticks: 4, order: 'proven', note: `${film.frames.length} pictures stored as changes from one to the next: the word MIDWAY flies past in front of the dragon and comes back below it. The program sets no speed: it shows one picture after another as fast as the computer can (0x2de34). 15 pictures a second is our choice.` });
   return { count, groups: first };
 }
 module.exports = { SCREENS, writeScreens };

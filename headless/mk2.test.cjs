@@ -6,7 +6,7 @@ const { partsOf, partsAfterLoop } = require('./mk2-fighters.cjs');
 const { parseSong, playSong, toMidi } = require('./mk2-music.cjs');
 const { decodeSample } = require('./mk2-sounds.cjs');
 const { pcmWav, render, RATE } = require('./dls-synth.cjs');
-const { splitPictures } = require('./mk2-leftover.cjs');
+const { readRecorded, isBlank, coloursOf, FACTS: MK1_FACTS } = require('./mk2-leftover.cjs');
 const { gapsOf } = require('./mk2-screens.cjs');
 const { cameraOf, cycled, stepAt, pieceAt } = require('./mk2-stages.cjs');
 const { groupFor } = require('./mk2-bridge-export.cjs');
@@ -72,9 +72,23 @@ test('the synthesizer plays a note at its pitch and stops after it', () => {
 });
 
 const literal = v => { const b = Buffer.alloc(4 + ((v.length + 3) & ~3)); b.writeUInt32LE(v.length << 2, 0); Buffer.from(v).copy(b, 4); return b; };
-test('unlisted picture data is cut into pictures by its rows', () => {
-  const picture = (w, h) => Buffer.concat(Array.from({ length: h }, () => literal(Array(w).fill(7)))), data = Buffer.concat([picture(5, 6), picture(9, 4)]);
-  assert.deepEqual(splitPictures(data, 0, data.length).map(p => [p.width, p.height]), [[5, 6], [9, 4]]);
+test('recorded pictures have to fill the file without a hole', () => {
+  // a row of two pixels, then a row that skips two
+  const row = literal([5, 6]), empty = Buffer.from([2 * 2 + 1, 0, 0, 0]), bytes = Buffer.concat([row, empty, row]);
+  const list = [{ name: 'A', at: 0, size: [2, 2] }, { name: 'B', at: 12, size: [2, 1] }], [a, b] = readRecorded(bytes, list);
+  assert.deepEqual([[...a.opaqueMask], a.used, b.used], [[1, 1, 0, 0], 12, 8]);
+  assert.throws(() => readRecorded(bytes, [list[0], { ...list[1], at: 16 }]), /B at 16 does not fit/);
+});
+test('a file of empty pictures is only accepted when every row skips its whole width', () => {
+  const rows = (...widths) => Buffer.concat(widths.map(w => Buffer.from([2 * w + 1, 0, 0, 0])));
+  assert.ok(isBlank(rows(5, 5, 7), [[5, 2], [7, 1]]));
+  assert.ok(!isBlank(rows(5, 6, 7), [[5, 2], [7, 1]]) && !isBlank(rows(5, 5), [[5, 2], [7, 1]]));
+});
+test('the pictures left over from MK1 have a name, a size and colours of their own', () => {
+  assert.equal(MK1_FACTS.pictures.length, 51);
+  assert.equal(new Set(MK1_FACTS.pictures.map(p => p.name)).size, 51);
+  for (const p of MK1_FACTS.pictures) assert.ok(MK1_FACTS.files[p.file] && MK1_FACTS.colours[p.colours], p.name);
+  assert.deepEqual(coloursOf('x', '7c00001f').colours, [[255, 4, 4], [4, 4, 255]]);
 });
 test('only full rectangles count as gaps of a screen', () => {
   const w = 80, h = 50, rgba = Buffer.alloc(w * h * 4, 255), clear = (x, y) => { rgba[(y * w + x) * 4 + 3] = 0; };

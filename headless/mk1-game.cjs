@@ -12,6 +12,7 @@ const { reconstructMK1HandleTable } = require('../src/games/mk1/research/handleT
 const { decodeUgraSprite } = require('../src/games/mk1/graphics/ugraDecoder.ts');
 const { decodePictureFile, parseStream, continuedStreams, level } = require('./mk1-formats.cjs');
 
+const SHORT_HEADERS = ['ICON'];
 const PALETTE_AREA = [0xf3a4, 0x10900];                      // colour tables sit together in this part of the data segment
 const PLAYER_SOUNDS = 0xe904, BOON_SOUNDS = 0xed0a, BOON_COUNT = 64, SOUND_RECORDS = 0x1ee34, SOUND_RECORD_COUNT = 0x215;
 
@@ -162,6 +163,13 @@ async function loadGame(folder) {
     for (let q = offset + 28; u32(q) !== 0xffffffff && items.length < 40;) { if (u32(q) === 1) { q += 4; continue; } items.push({ layer: nameAt.get(u32(q)), x: i16(q + 4), y: i16(q + 6) }); q += 8; }
     return { name, items };
   }).filter(m => m.items.length && m.items.every(i => layers.has(i.layer)));
+
+  // Pictures with a short header {w, h, file << 24 | offset}. Nothing points at them, so they join after the lists above are read.
+  for (const name of SHORT_HEADERS) {
+    const o = dataAt(name), width = u16(o), height = u16(o + 2), ref = u32(o + 4), file = graphics[ref >>> 24], d = decodeUgraSprite(file.bytes, ref & 0xffffff, width, height);
+    if (!d.success) throw new Error(`${name} cannot be read`);
+    sprites.set(o, { offset: o, name, width, height, x: 0, y: 0, file: file.path, at: ref & 0xffffff, used: d.encodedBytesConsumed, indices: d.indices, opaqueMask: d.opaqueMask, top: d.indices.reduce((n, v, i) => (d.opaqueMask[i] ? Math.max(n, v) : n), 0), ownPalette: null });
+  }
 
   const pictures = [];
   for (const g of [...graphics].filter(g => g?.bytes)) {

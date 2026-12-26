@@ -29,6 +29,21 @@ Work on one step at a time. Every step after the first ends with something the o
 | 7. Full stages | Assemble full-width stages with separate layers | Each stage matches a reference picture of the game |
 | 8. Leftovers | MK1 music, remaining MK2 files, MK3 dragon-logo format | Each is solved, or recorded as unsolved with a reason |
 
+### Step 8, item by item (2026-12-26)
+
+| Item | State | Result or reason |
+| --- | --- | --- |
+| MK1 music: where each piece plays | Solved | Read from MK1.EXE; 001 to 01F, each with its own label |
+| MK1 `ICON`, the last 680 bytes of picture data | Solved | One new picture. That it is a menu marker is estimated |
+| MK1 `SAMPLES.DAT` | Solved as data | 53 sounds: 45 proven and 6 estimated copies of WAV files, 2 without a counterpart. What those 2 were for is unknown, because nothing in the program names the file |
+| MK1 songs in `ADLIB.DRV` and `ROLAND.DRV` | Notes solved | Ten songs as MIDI and as our own rendering. Tempo and instruments are estimated, because the program that set the timer is not in this edition |
+| MK2 `MONKS.GRA` | Solved | 14 empty pictures |
+| MK2 start of `CAVE.GRA` and grey pictures in `FONTS.GRA` | Solved | 51 pictures of MK1, with names, sizes and colours |
+| MK2 sounds without a name | 86 of 89 named | 37 proven by the program, 49 estimated from the file name. `OHMAW`, `SKB1L` and `SKB2L` stay unknown: no use and no telling name |
+| MK3 dragon logo | Format solved, speed unsolved | 216 pictures. The program sets no speed, so 15 a second stays our choice |
+
+Nobody has listened to the sounds and songs to check them.
+
 ## What counts as done
 
 - Label every result **proven**, **estimated** or **unknown**. Proven means it was run on the real game files and the
