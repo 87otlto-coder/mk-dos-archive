@@ -83,9 +83,10 @@
       "55": {"code": "0xa1da2", "travel": {"direction": "forwards", "speed": 8}},
       "80": {"from": "ducking", "code": "0x94d1f", "events": [["0", "swing2"]]},
       "81": {"code": "0x9bfa3", "travel": {"direction": "forwards", "speed": 4, "up": 2, "gravity": -0.75, "ticks": 20, "starts": "p2"}, "events": [["0", "own:3"], ["0", "own:5"]]},
-      "82": {"code": "0x92c6d", "events": [["p2", "own:6"]]},
+      "82": {"code": "0x92c6d", "events": [["e", "own:6"]]},
       "83": {"to": "air", "next": "22-landing", "code": "0x9a89b", "travel": {"direction": "forwards", "speed": 10, "ticks": 26}, "events": [["0", "own:4"], ["0", "group:0"]]},
-      "84": {"code": "0x927e4", "events": [["0", "own:6"], ["0", "own:7"]]}
+      "84": {"code": "0x927e4", "events": [["0", "own:6"], ["0", "own:7"]]},
+      "82-2": {"from": null, "to": null, "next": null, "code": "0x92da1"}
     },
     "jax": {
       "36": {"holds": [0, 16], "code": "0xa1a47", "events": [["4", "own:0"], ["p2", "launch"]]},
@@ -107,23 +108,26 @@
       "87": {"holds": [6], "code": "0x923e4"}
     },
     "sub-zero": {
-      "36": {"holds": [0, 0, 0, 0], "code": "0x9e0d5", "events": [["0", "own:0"], ["p2", "launch"]]},
+      "36": {"holds": [16], "code": "0x9e0d5", "events": [["0", "own:0"], ["e-16", "launch"]], "next": "36-3"},
       "55": {"code": "0x9e297", "travel": {"direction": "forwards", "speed": 10}},
       "80": {"code": "0xa1695", "events": [["0", "own:0"], ["p3", "launch"], ["p3+8", "own:1"]]},
       "82": {"holds": [46], "code": "0x998b5", "travel": {"direction": "forwards", "speed": 8, "ticks": 28}, "events": [["0", "own:6"]]},
       "83": {"code": "0x921ba", "events": [["0", "own:7"]]},
-      "85": {"code": "0x91ce9"}
+      "85": {"code": "0x91ce9"},
+      "36-3": {"from": "standing", "to": "standing", "next": "0", "code": "0x9e0d5"},
+      "36-4": {"from": null, "to": null, "next": null, "code": "0x9e297", "travel": {"direction": "forwards", "speed": 10}}
     },
     "stryker": {
       "55": {"code": "0x9e500", "travel": {"direction": "forwards", "speed": 8, "up": 3}},
-      "80": {"holds": [0, 16], "code": "0x9e3c5", "events": [["9", "group:0"], ["9", "own:1"], ["p2", "launch"]]},
+      "80": {"holds": [16], "code": "0x9e3c5", "events": [["9", "group:0"], ["9", "own:1"], ["9", "launch"]]},
       "81": {"code": "0x9948b", "travel": {"direction": "forwards", "speed": 12, "up": 2, "gravity": 0.140625}, "events": [["0", "own:2"]]},
       "82": {"holds": [16], "code": "0x9938a", "travel": {"direction": "forwards", "speed": 6, "ticks": 16}, "events": [["0", "own:3"]]},
       "83": {"holds": [16], "code": "0x91aea", "events": [["p2", "own:7"], ["p3", "own:6"]]},
-      "84": {"code": "0x917ab"}
+      "84": {"code": "0x917ab"},
+      "80-2": {"from": null, "to": null, "next": null, "code": "0x9e500", "travel": {"direction": "forwards", "speed": 8, "up": 3}}
     },
     "sindel": {
-      "36": {"holds": [0, 32], "code": "0x9de04", "events": [["0", "own:2"], ["p2", "launch"]]},
+      "36": {"holds": [32], "code": "0x9de04", "events": [["0", "own:2"], ["e-32", "launch"]]},
       "55": {"code": "0x9df1c", "travel": {"direction": "forwards", "speed": 8}},
       "80": {"code": "0x95d81", "events": [["0", "own:0"], ["p2", "own:1"]]},
       "82": {"to": "air", "next": "83", "code": "0x9b8dc", "events": [["0", "own:5"]]},
@@ -134,7 +138,8 @@
       "87": {"from": "air", "to": "air", "next": "83", "code": "0x9ffcd", "events": [["0", "own:2"], ["p2", "launch"]]},
       "88": {"from": "standing", "to": "held", "next": null, "stays": true, "code": "0x91101"},
       "90": {"holds": [42], "code": "0x91007"},
-      "35": {"code": "0x97736", "events": [["0", "group:3"], ["0", "own:0"]]}
+      "35": {"code": "0x97736", "events": [["0", "group:3"], ["0", "own:0"]]},
+      "36-2": {"from": null, "to": null, "next": null, "code": "0x9df1c", "travel": {"direction": "forwards", "speed": 8}}
     },
     "sektor": {
       "55": {"code": "0xa1104", "travel": {"direction": "forwards", "speed": 7, "gains": 14}},
@@ -144,27 +149,30 @@
       "35": {"code": "0x97a01", "events": [["0", "group:3"], ["0", "own:0"], ["p2", "own:1"], ["e", "own:2"]], "holds": [0, 0]}
     },
     "cyrax": {
-      "81": {"code": "0xa063d and 0xa074f", "travel": {"direction": "forwards", "speed": 6, "up": -0.5}, "events": [["0", "own:5"]]},
+      "81": {"code": "0xa063d and 0xa074f", "travel": {"direction": "forwards", "speed": 6, "up": -0.5}},
       "84": {"code": "0x9f8e4"},
       "86": {"from": "air", "to": "air", "next": "22-landing", "code": "0x9afaa"},
       "87": {"code": "0x9aa31"},
       "93": {"code": "0x9038c", "events": [["0", "own:27"]]},
       "94": {"code": "0x8fe99", "events": [["32", "own:29"], ["32", "own:30"]]},
-      "35": {"code": "0x977ef", "events": [["0", "group:3"], ["e", "own:7"]], "holds": [4]}
+      "35": {"code": "0x977ef", "events": [["0", "group:3"], ["e", "own:7"]], "holds": [4]},
+      "80": {"holds": [27], "code": "0xa063d", "events": [["0", "own:11"], ["e-27", "launch"], ["e-27", "own:5"]]}
     },
     "smoke": {
       "83": {"to": "air", "next": "22-landing", "code": "0x9b1a6", "travel": {"direction": "upwards", "up": 9, "gravity": 0.375}, "events": [["0", "own:7"]]},
       "91": {"holds": [6], "code": "0x950c9"},
-      "92": {"code": "0x9d139 and 0x9d224", "travel": {"direction": "forwards", "speed": 10}, "events": [["0", "own:25"]]},
-      "95": {"code": "0x8d1b6", "events": [["0", "own:0"], ["p2", "own:1"]]}
+      "92": {"code": "0x9d224", "travel": {"direction": "forwards", "speed": 10}},
+      "95": {"code": "0x8d1b6", "events": [["0", "own:0"], ["p2", "own:1"]]},
+      "80": {"holds": [48], "code": "0x9d0d2", "events": [["0", "own:11"], ["e-48", "launch"], ["e-48", "own:25"]]}
     },
     "kung-lao": {
       "36": {"code": "0x9fba1", "events": [["0", "own:1"], ["p2", "launch"]]},
       "36-3": {"from": null, "to": null, "next": null, "code": "0x9fc50", "travel": {"direction": "forwards", "speed": 8, "up": 2}},
       "80": {"to": "air", "next": "22-landing", "code": "0x9b5db", "travel": {"direction": "upwards", "up": 8, "gravity": -1, "ticks": 15}, "events": [["0", "own:4"]]},
       "82": {"code": "0x95c97"},
-      "84": {"holds": [0], "code": "0x8f607", "events": [["0", "own:1"], ["p2", "launch"]]},
-      "35": {"code": "0x964f9", "events": [["0", "group:3"], ["p2", "own:5"]], "holds": [0, 0]}
+      "84": {"holds": [0], "code": "0x8f607", "events": [["0", "own:1"], ["e", "launch"]]},
+      "35": {"code": "0x964f9", "events": [["0", "group:3"], ["p2", "own:5"]], "holds": [0, 0]},
+      "84-2": {"from": null, "to": null, "next": null, "code": "0x8f77c"}
     },
     "kabal": {
       "36": {"code": "0x9f614", "events": [["p2", "launch"], ["p2", "own:1"]]},

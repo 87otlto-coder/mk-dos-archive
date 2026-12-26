@@ -18,6 +18,7 @@ function ruleOf({ id, slot, tail = '', title = '', object, boss }, facts = FACTS
   const base = object && !boss ? {} : { ...kind, ...pick(own, slot) };
   if (!tail) return object ? { ...pick(own, slot), from: undefined, to: undefined, next: undefined } : base;
   if (exact) return exact;
+  if (slot === 36) return { code: base.code, part: true };                                              // the other parts of a throw show the projectile
   const { from, to, next, stays, turns, keeps, code } = base;                                          // another part of the same slot: only what is true for all of it
   return { from, to, next, stays, turns, keeps, code, part: true };
 }

@@ -9,13 +9,13 @@
     {"n": 5, "id": "stryker", "name": "Stryker", "file": "SWAT"},
     {"n": 6, "id": "sindel", "name": "Sindel", "file": "LIA"},
     {"n": 7, "id": "sektor", "name": "Sektor", "file": "ROBO", "own": [78, 80, 82, 83, 85, 88, 89, 90, 96, 101]},
-    {"n": 8, "id": "cyrax", "name": "Cyrax", "file": "ROBO", "own": [81, 84, 86, 87, 93, 94, 97, 99]},
+    {"n": 8, "id": "cyrax", "name": "Cyrax", "file": "ROBO", "own": [80, 81, 84, 86, 87, 93, 94, 97, 99]},
     {"n": 9, "id": "kung-lao", "name": "Kung Lao", "file": "LAO"},
     {"n": 10, "id": "kabal", "name": "Kabal", "file": "TUSK"},
     {"n": 11, "id": "sheeva", "name": "Sheeva", "file": "SHEEVA"},
     {"n": 12, "id": "shang-tsung", "name": "Shang Tsung", "file": "SHANG"},
     {"n": 13, "id": "liu-kang", "name": "Liu Kang", "file": "KANG"},
-    {"n": 14, "id": "smoke", "name": "Smoke", "file": "ROBO", "own": [83, 91, 92, 95, 98, 100, 102]},
+    {"n": 14, "id": "smoke", "name": "Smoke", "file": "ROBO", "own": [80, 83, 91, 92, 95, 98, 100, 102]},
     {"n": 15, "id": "motaro", "name": "Motaro", "file": "MOTARO", "boss": true},
     {"n": 16, "id": "shao-kahn", "name": "Shao Kahn", "file": "KAHN", "boss": true},
     {"n": 17, "id": "noob-saibot", "name": "Noob Saibot", "file": "KANO", "own": [], "last": 66, "colour_variant_of": "mk3:kano"}
@@ -100,7 +100,7 @@
       "55": {"title": "Energy ring"},
       "80": {"title": "Leg grab", "input": "down + low punch and block", "waits": [2, 4, 5]},
       "81": {"title": "Bicycle kick", "input": "back, back, down + high kick", "waits": [2, 4]},
-      "82": {"title": "Fatality: kiss of death", "waits": [3]},
+      "82": {"title": "Fatality: kiss of death", "waits": [3], "groups": [[0], [1]], "part_titles": {"1": "Fatality 1: the kiss"}},
       "83": {"title": "Square wave punch", "input": "forward, back + high punch", "waits": [3]},
       "84": {"title": "Fatality 2: energy rings", "waits": [3, 3, 3, 4]},
       "85": {"title": "Fatality 2: remains"},
@@ -138,7 +138,7 @@
       "90": {"title": "Friendship: arcade machine"}
     },
     "sub-zero": {
-      "36": {"title": "Freeze", "input": "down, forward + low punch", "waits": [3, 4]},
+      "36": {"title": "Freeze", "input": "down, forward + low punch", "waits": [3, 4, 4, 4], "groups": [[0], [2], [3], [1]], "part_titles": {"2": "Freeze, coming back", "3": "Ice"}},
       "55": {"title": "Ice ball"},
       "78": {"title": "Friendship: snowman"},
       "80": {"title": "Ice shower", "input": "down, forward + high punch; the two other places: down, back, forward + high punch and down, forward, back + high punch", "waits": [3, 2, 3]},
@@ -154,7 +154,7 @@
       "36": {"title": "Reaching out"},
       "55": {"title": "Grenade"},
       "78": {"title": "Friendship: traffic policeman"},
-      "80": {"title": "Grenade throw", "input": "down, back + low punch or high punch", "waits": [3, 4]},
+      "80": {"title": "Grenade throw", "input": "down, back + low punch or high punch", "waits": [3, 4], "groups": [[0], [1]], "part_titles": {"1": "Grenade"}},
       "81": {"title": "Baton swings"},
       "82": {"title": "Baton trip", "input": "forward, back + low punch", "waits": [4]},
       "83": {"title": "Fatality 1: taser", "waits": [5, 5]},
@@ -162,7 +162,7 @@
       "85": {"title": "Animality: dinosaur", "waits": [5]}
     },
     "sindel": {
-      "36": {"title": "Fireball throw", "input": "forward, forward + low punch", "waits": [3, 4]},
+      "36": {"title": "Fireball throw", "input": "forward, forward + low punch", "waits": [3, 4], "groups": [[0], [1]], "part_titles": {"1": "Fireball"}},
       "55": {"title": "Fireball"},
       "78": {"title": "Friendship: football"},
       "80": {"title": "Scream", "input": "forward, forward, forward + high punch", "waits": [3, 3, 3]},
@@ -194,6 +194,7 @@
       "101": {"title": "Friendship: the bell", "waits": [4, 4], "object": "bell"}
     },
     "cyrax": {
+      "80": {"title": "Net throw", "input": "back, back + low kick", "waits": [4]},
       "55": {"skip": true},
       "81": {"title": "Net", "input": "back, back + low kick", "waits": [4], "object": "net"},
       "84": {"title": "Bomb", "input": "hold low kick, then back, back + high kick", "object": "bomb", "waits": [3]},
@@ -205,6 +206,7 @@
       "99": {"title": "Friendship: dance", "waits": [3]}
     },
     "smoke": {
+      "80": {"title": "Spear throw", "input": "back, back + low punch", "waits": [3]},
       "55": {"skip": true},
       "83": {"title": "Teleport uppercut", "input": "forward, forward + low kick", "waits": [5]},
       "91": {"title": "Invisibility", "input": "up, up + run", "waits": [2]},
@@ -222,7 +224,7 @@
       "81": {"title": "Teleport ring", "waits": [4], "object": "ring"},
       "82": {"title": "Spin", "input": "forward, down, forward + run", "waits": [2], "name_basis": "the program plays it for this input (0x95c97)"},
       "83": {"title": "Whirlwind", "object": "whirlwind", "waits": [3]},
-      "84": {"title": "Fatality 2: hat throw", "waits": [4]},
+      "84": {"title": "Fatality 2: hat throw", "waits": [4], "groups": [[0], [1]], "part_titles": {"1": "Fatality 2: the giant hat"}},
       "87": {"title": "Animality: big cat", "waits": [7, 6]},
       "88": {"title": "Friendship: dog", "waits": [3], "object": "dog"},
       "89": {"title": "Friendship: hat", "object": "hat"}

@@ -163,6 +163,8 @@ belongs to a move is read from its routine or from its animation table (proven);
   the waits of most combination parts. Nothing here plays a combination.
 - **Throws** (`other_side`): the number of the animation that the other fighter plays.
 - **Finishing moves** (`finishers`): the animations in the order of the routine (tables 0x8d13e and 0x8d17a), for both fighters. Smoke's first fatality (0x8d567) has no list yet.
+- In five moves the projectile stood behind the fighter in one sequence, so the fighter vanished half-way: Sub-Zero's ice, Stryker's grenade, Sindel's fireball, Kung Lao's
+  giant hat and Sonya's kiss. The projectile is now a sequence of its own in the same asset. Cyrax and Smoke got the throwing pose that all three robots use.
 - Two titles were wrong and are corrected: Kung Lao's slot 80 is his teleport, and Kabal's slot 80 is his eye flash in the air.
 
 ## Not known

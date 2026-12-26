@@ -284,6 +284,8 @@ test('the readings are well formed', () => {
   assert.equal(ruleOf({ id: 'kano', slot: 0, tail: '' }).to, 'standing');
   assert.equal(ruleOf({ id: 'kano', slot: 40, tail: '' }).to, 'held');
   assert.equal(ruleOf({ id: 'sonya', slot: 82, tail: '', title: 'Fatality 1: kiss' }).next, '13');
+  assert.equal(ruleOf({ id: 'nightwolf', slot: 36, tail: '-3' }).from, undefined);
+  assert.equal(ruleOf({ id: 'sub-zero', slot: 36, tail: '-3' }).next, '0');
   assert.equal(ruleOf({ id: 'kano', slot: 55, tail: '', object: true }).from, undefined);
   assert.deepEqual(finishersOf({ id: 'kano', folder: 'kano.083', stepFolder: n => `kano.0${n}` })[0].steps.map(s => s.who), ['the winner', 'the other fighter']);
 });

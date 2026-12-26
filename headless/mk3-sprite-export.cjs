@@ -116,7 +116,7 @@ function spriteExport({ game, writeBundle, classify, shown, voiceOf, soundOf = (
         const number = `${id}.${String(slot).padStart(3, '0')}`, full = `${title}${plan.morph ? ` ${LIB.fighters[morph].name}` : ''}${/^Being thrown$/.test(title) ? ` ${slot - 37}` : ''}`;
         if (plan.alternatives) { p.steps.forEach((_, i) => write({ ...shared, steps: single(p.steps, i), folder: `${number}-${p.n + 1}-${i + 1}`, title: `${full}, picture ${i + 1}` })); continue; }
         const folder = p.n ? `${number}-${p.n + 1}` : number, landing = LANDINGS[slot];
-        write({ ...shared, steps: p.steps, calls: p.calls, loop: p.loop, folder, title: p.n ? `${full}, part ${p.n + 1}` : full, facts: factsFor({ rule: p.rule, slot, p, thing: !!objectName, folder }) });
+        write({ ...shared, steps: p.steps, calls: p.calls, loop: p.loop, folder, title: plan.part_titles?.[p.n] ?? (p.n ? `${full}, part ${p.n + 1}` : full), facts: factsFor({ rule: p.rule, slot, p, thing: !!objectName, folder }) });
         if (landing && !p.n && !own.boss) {                                                               // the program shows these pictures again when the fighter comes down
           const steps = landing.pictures.map(i => ({ ...p.steps[i], ticks: landing.wait })), rule = ruleOf({ id: speaker.id, slot, tail: '-landing' });
           write({ ...shared, steps, rest: -1, waitsRead: true, folder: `${number}-landing`, title: landing.title, nameBasis: `the program plays it when the fighter comes down (${rule.code})`, facts: factsFor({ rule, slot, p: { steps }, folder: `${number}-landing` }) });
